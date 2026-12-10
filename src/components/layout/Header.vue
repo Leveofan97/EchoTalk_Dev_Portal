@@ -87,6 +87,10 @@
       </div>
     </div>
 
+    <div v-if="logoutWarning" class="logout-warning" role="alert">
+      Локальный выход выполнен, но сервер не подтвердил отзыв сессии.
+      <button type="button" @click="logoutWarning = false" aria-label="Закрыть уведомление">×</button>
+    </div>
     <LoginModal
       :is-open="showLoginModal"
       @close="closeLoginModal"
@@ -140,11 +144,15 @@ watch(() => route.query.login, (value) => {
 }, { immediate: true })
 
 watch(() => route.fullPath, () => { isMobileMenuOpen.value = false })
+// An automatic restore can finish while the login form is open. Do not interrupt a submitted login.
+watch(() => authStore.isAuthenticated, (active) => {
+  if (active && !authStore.isLoading) showLoginModal.value = false
+}, { flush: 'sync' })
 
 const closeLoginModal = () => {
   showLoginModal.value = false
   // При отмене входа не сохраняем незавершённый сценарий создания/установки бота.
-  localStorage.removeItem('redirect_after_login')
+  try { sessionStorage.removeItem('redirect_after_login') } catch { /* unavailable */ }
   if (route.query.login === '1') {
     const query = { ...route.query }
     delete query.login
@@ -166,8 +174,9 @@ const handleLoginSuccess = () => {
   showLoginModal.value = false
 
   // Проверяем есть ли куда возвращаться
-  const storedRedirect = localStorage.getItem('redirect_after_login')
-  localStorage.removeItem('redirect_after_login')
+  let storedRedirect: string | null = null
+  try { storedRedirect = sessionStorage.getItem('redirect_after_login') } catch { /* unavailable */ }
+  try { sessionStorage.removeItem('redirect_after_login') } catch { /* unavailable */ }
 
   let redirectPath = '/dashboard'
   if (storedRedirect) {
@@ -183,26 +192,33 @@ const handleLoginSuccess = () => {
   router.push(redirectPath)
 }
 
-const handleLogout = () => {
+const logoutWarning = ref(false)
+watch(() => authStore.sessionEpoch, () => { logoutWarning.value = false })
+const handleLogout = async () => {
   isMobileMenuOpen.value = false
-  authStore.logout()
-  // Если текущая страница требует авторизацию — редирект на главную
-  const authRequiredRoutes = ['/dashboard', '/bots', '/bots/:id/manage']
-  const currentPath = route.path
-  const needsRedirect = authRequiredRoutes.some(pattern => {
-    if (pattern.includes(':')) {
-      return currentPath.startsWith(pattern.split('/:')[0] ?? pattern)
-    }
-    return currentPath === pattern
-  })
-
-  if (needsRedirect) {
-    router.push('/')
+  showLoginModal.value = false
+  const result = authStore.logout()
+  const epoch = authStore.sessionEpoch
+  if (!await result && epoch === authStore.sessionEpoch && !authStore.isAuthenticated) {
+    logoutWarning.value = true
   }
 }
 </script>
 
 <style scoped>
+.logout-warning {
+  position: absolute;
+  right: 1rem;
+  top: 100%;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: .75rem 1rem;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: .5rem;
+}
+.logout-warning button { margin-left: .5rem; color: inherit; background: transparent; border: 0; cursor: pointer; }
+
 /* Стили без изменений */
 .header {
   position: fixed;

@@ -167,6 +167,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useSessionView } from '@/composables/useSessionView'
 import { useBotsStore } from '@/stores/bots'
 import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
@@ -178,7 +179,7 @@ interface Props {
   isOpen: boolean
 }
 
-const props = defineProps<Props>()
+defineProps<Props>()
 
 const emit = defineEmits<{
   close: []
@@ -186,6 +187,7 @@ const emit = defineEmits<{
 }>()
 
 const botsStore = useBotsStore()
+const isCurrentView = useSessionView()
 
 const { availableScopes } = storeToRefs(botsStore)
 
@@ -296,6 +298,7 @@ const close = () => {
 }
 
 const handleSubmit = async () => {
+  if (!isCurrentView()) return
   // Сброс ошибок
   errors.name = ''
   localError.value = ''
@@ -329,6 +332,7 @@ const handleSubmit = async () => {
     scopes: form.scopes,
   })
 
+  if (!isCurrentView()) return
   isSubmitting.value = false
 
   if (newBot) {
@@ -342,11 +346,13 @@ const handleSubmit = async () => {
 }
 
 const loadScopes = async () => {
+  if (!isCurrentView()) return
   botsStore.clearError()
   scopesLoading.value = true
   scopesError.value = ''
   try {
     const scopes = await botsStore.fetchAvailableScopes()
+    if (!isCurrentView()) return
     if (scopes.length === 0) {
       scopesError.value = 'Каталог разрешений недоступен. Без него нельзя проверить доступы бота.'
     } else {

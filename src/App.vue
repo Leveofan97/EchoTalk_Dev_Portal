@@ -3,7 +3,13 @@
     <Header />
 
     <main class="main">
-      <RouterView />
+      <RouterView v-slot="{ Component, route }">
+        <component
+          :is="Component"
+          v-if="!route.meta.requiresAuth || authStore.isAuthenticated"
+          :key="`${authStore.sessionEpoch}:${String(route.name)}:${String(route.params.id ?? '')}`"
+        />
+      </RouterView>
     </main>
 
     <footer class="footer">
@@ -21,14 +27,31 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { RouterView } from 'vue-router'
+import { onMounted, watch } from 'vue'
+import { RouterView, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import { useThemeStore } from '@/stores/theme'
 import Header from '@/components/layout/Header.vue'
 
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
+const toastStore = useToastStore()
+const router = useRouter()
+
+watch(() => authStore.sessionEpoch, () => {
+  toastStore.toasts = []
+}, { flush: 'sync' })
+
+watch(() => authStore.sessionEpoch, () => {
+  const reason = authStore.sessionEndReason
+  if (!reason || authStore.isAuthenticated) return
+  // Do not carry private route IDs from the ended account into the next login.
+  try { sessionStorage.removeItem('redirect_after_login') } catch { /* unavailable */ }
+  if (router.currentRoute.value.meta.requiresAuth) {
+    void router.replace({ name: 'home', ...(reason === 'logout' ? {} : { query: { login: '1' } }) })
+  }
+})
 
 onMounted(() => {
   themeStore.initTheme()

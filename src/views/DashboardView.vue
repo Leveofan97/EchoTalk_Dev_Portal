@@ -84,6 +84,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import { useSessionView } from '@/composables/useSessionView'
 import { useBotsStore } from '@/stores/bots'
 import Button from '@/components/ui/Button.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -92,14 +93,15 @@ import type { BotStatus } from '@/types'
 
 const router = useRouter()
 const botsStore = useBotsStore()
+const isCurrentView = useSessionView()
 const recentBots = computed(() =>
   [...botsStore.bots]
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
     .slice(0, 4),
 )
 
-const goToCreate = () => router.push({ name: 'bots', query: { create: '1' } })
-const loadBots = () => void botsStore.fetchBots()
+const goToCreate = () => { if (isCurrentView()) void router.push({ name: 'bots', query: { create: '1' } }) }
+const loadBots = () => { if (isCurrentView()) void botsStore.fetchBots() }
 const statusName = (status: BotStatus): string =>
   ({
     draft: 'Черновик',

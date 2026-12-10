@@ -22,6 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
   DoorOpen,
+  Download,
   Folder,
   Globe,
   House,
@@ -89,6 +90,7 @@ const iconComponents: Record<AppIconName, Component> = {
   search: Search,
   'book-open': BookOpen,
   globe: Globe,
+  download: Download,
 }
 
 withDefaults(

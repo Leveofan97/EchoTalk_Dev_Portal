@@ -10,11 +10,13 @@ const iconTemplate = readFileSync(resolve(root, 'components/ui/AppIcon.vue'), 'u
 
 test('every registered icon maps to an official Lucide component', () => {
   assert.equal(new Set(appIconNames).size, appIconNames.length)
+  assert.ok(appIconNames.includes('download'))
+  assert.match(iconTemplate, /download:\s*Download\b/)
   assert.match(iconTemplate, /from '@lucide\/vue'/)
   assert.doesNotMatch(iconTemplate, /<path|<circle|<rect|<svg/)
   for (const icon of appIconNames) {
     const escaped = icon.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    assert.match(iconTemplate, new RegExp(`[\"']?${escaped}[\"']?\\s*:\\s*[A-Z]\\w+`), `Missing Lucide mapping: ${icon}`)
+    assert.match(iconTemplate, new RegExp(`["']?${escaped}["']?\\s*:\\s*[A-Z]\\w+`), `Missing Lucide mapping: ${icon}`)
   }
 })
 

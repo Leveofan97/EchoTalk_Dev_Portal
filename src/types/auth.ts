@@ -35,7 +35,8 @@ export interface User {
   isEnable2FA: boolean
   isExternal: boolean
   createdAt: string
-  activity: any | null
+  // Opaque server value; narrow before consuming.
+  activity: unknown
   authProviders: string[]
   badges: UserBadge[]
   accessControl: UserAccessControl

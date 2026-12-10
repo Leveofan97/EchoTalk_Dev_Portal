@@ -35,6 +35,7 @@ export const appIconNames = [
   'search',
   'book-open',
   'globe',
+  'download',
 ] as const
 
 export type AppIconName = (typeof appIconNames)[number]

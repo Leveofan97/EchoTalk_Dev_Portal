@@ -14,15 +14,23 @@
 
     <div class="installation-footer">
       <div class="installation-scopes">
-        <details v-if="installation.granted_scopes !== undefined">
+        <details v-if="grantsKnown">
           <summary>Выданные разрешения <span class="scope-count">{{ scopes.length }}</span></summary>
-          <p class="scopes-explanation">Права этой установки могут отличаться от разрешений приложения.</p>
+          <p class="scopes-explanation">Это выданные grants (включая историю), а не фактические runtime-права.</p>
           <div class="scopes-list">
             <Badge v-for="scope in scopes" :key="scope" variant="default" size="sm">
               <span :title="scope">{{ scopeTitle({ name: scope, label: '' }) }}</span>
             </Badge>
             <span v-if="!scopes.length" class="no-scopes">Разрешения не выданы</span>
           </div>
+          <template v-if="installation.status === 'active' && ceiling !== null">
+            <p class="scopes-explanation">Текущий предел scopes приложения и установки ({{ ceiling.length }}). Реальные права также зависят от токена, RBAC и политики комнаты.</p>
+            <div class="scopes-list">
+              <Badge v-for="scope in ceiling" :key="scope" variant="info" size="sm">{{ scopeTitle({ name: scope, label: '' }) }}</Badge>
+              <span v-if="!ceiling.length" class="no-scopes">Нет общих scopes</span>
+            </div>
+          </template>
+          <p v-else class="scopes-explanation">{{ installation.status !== 'active' ? 'Историческая установка: grants не означают активный доступ.' : 'Текущий предел scopes неизвестен.' }}</p>
         </details>
         <span v-else class="scopes-unavailable" title="GET /dev/bots/:id/installations пока не возвращает granted_scopes">
           Сведения о выданных разрешениях недоступны
@@ -47,10 +55,12 @@ import Badge from '@/components/ui/Badge.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import type { BotInstallation } from '@/api/bots'
 import { scopeTitle } from '@/utils/botScopeCatalog'
+import { scopeListKnown, installationScopeCeiling } from '@/utils/webhookDelivery'
 
 const props = withDefaults(defineProps<{
   installation: BotInstallation
   busy?: boolean
+  appScopes?: string[] | null
 }>(), { busy: false })
 
 const emit = defineEmits<{
@@ -72,7 +82,9 @@ const statusVariant = computed(() => {
   }
 })
 
-const scopes = computed(() => props.installation.granted_scopes ?? [])
+const grantsKnown = computed(() => scopeListKnown(props.installation.granted_scopes))
+const scopes = computed(() => scopeListKnown(props.installation.granted_scopes) ? props.installation.granted_scopes : [])
+const ceiling = computed(() => installationScopeCeiling(props.installation.granted_scopes, props.appScopes))
 const statusLabel = computed(() => {
   switch (props.installation.status) {
     case 'active': return 'Активна'

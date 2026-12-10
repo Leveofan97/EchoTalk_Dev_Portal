@@ -41,9 +41,13 @@ markdown.renderer.rules.image = (tokens, idx, options, env, self) => {
 
 const sanitizedHTML = computed(() =>
   DOMPurify.sanitize(markdown.render(props.source || ''), {
-    USE_PROFILES: { html: true },
-    FORBID_TAGS: ['svg', 'math', 'style', 'iframe', 'object', 'embed', 'form', 'audio', 'video'],
-    FORBID_ATTR: ['style', 'srcset'],
+    ALLOWED_TAGS: ['p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote',
+      'ul', 'ol', 'li', 'strong', 'em', 's', 'del', 'pre', 'code', 'a', 'img',
+      'table', 'thead', 'tbody', 'tr', 'th', 'td'],
+    ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'target', 'rel', 'loading', 'decoding',
+      'referrerpolicy', 'start', 'class'],
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
   }),
 )
 </script>

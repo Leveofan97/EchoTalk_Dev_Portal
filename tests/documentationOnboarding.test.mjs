@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const view = readFileSync(new URL('../src/views/DocumentationView.vue', import.meta.url), 'utf8')
+const prose = view.replace(/\s+/g, ' ')
 const stoplight = readFileSync(new URL('../src/components/docs/StoplightReference.ts', import.meta.url), 'utf8')
 
 test('Quick Start follows the existing bot installation and token exchange contract', () => {
@@ -42,7 +43,7 @@ test('Mobile guide navigation includes readable links to every section', () => {
 })
 
 test('Docs do not present generic OAuth errors as voice error envelope', () => {
-  assert.match(view, /Ответы OAuth и Dev Portal могут иметь другой формат/)
+  assert.match(prose, /Ответы OAuth и Dev Portal могут иметь другой формат/)
 })
 
 test('Query navigation stays synchronized when browser history changes', () => {
@@ -102,7 +103,7 @@ test('OAuth state documentation matches the server input rule and secure client 
   assert.match(view, /base64.RawURLEncoding.EncodeToString\(b\)/)
   assert.match(view, /SameSite=Lax/)
   assert.match(view, /HttpOnly cookie на 10 минут/)
-  assert.match(view, /при отзыве установки оба токена|При отзыве установки оба токена/)
+  assert.match(prose, /при отзыве установки оба токена|При отзыве установки оба токена/)
 })
 
 

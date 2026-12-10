@@ -119,7 +119,7 @@
             </li>
             <li>
               <strong>Подготовьте установку.</strong>
-              Опубликуйте бота (статус <code>active</code>) и включите публичность, чтобы его
+              Активируйте бота (статус <code>active</code>) и отдельно включите публичность, чтобы его
               карточка появилась в каталоге. Для разработки используйте отдельного тестового бота и
               тестовый сервер. После локального теста снимите публичность и уберите loopback-адреса
               из OAuth-настроек.
@@ -131,7 +131,7 @@
             </li>
             <li>
               <strong>Получите токены на сервере бота.</strong>
-              Обработчик Callback проверяет <code>state</code> и отправляет
+              Обработчик Callback проверяет <code>state</code>, извлекает сохранённый PKCE verifier и отправляет
               <code>POST /oauth/token</code> в API EchoTalk. В ответ получает
               <code>access_token</code> и <code>refresh_token</code>.
             </li>
@@ -312,7 +312,7 @@
             <li>
               <strong>Сервер вашего бота</strong>
               <span
-                >Принимает <code>GET /oauth/start</code>, создаёт <code>state</code> и
+                >Принимает <code>GET /oauth/start</code>, создаёт <code>state</code> и PKCE S256 (challenge и verifier), затем
                 перенаправляет браузер обратно в Dev Portal.</span
               >
             </li>
@@ -351,7 +351,7 @@
               <p>
                 Начало установки. Dev Portal открывает этот адрес
                 <strong>в браузере пользователя</strong>. Ваш сервер принимает
-                <code>GET /oauth/start</code>, создаёт <code>state</code>
+                <code>GET /oauth/start</code>, создаёт <code>state</code> и PKCE S256
                 и возвращает HTTP-ответ с перенаправлением в Dev Portal.
               </p>
             </div>
@@ -389,11 +389,10 @@
             @copy="copyCode(oauthStartRequestExample)"
           />
           <p>
-            Обработчик должен создать новый <code>state</code>, сохранить его для этого браузера
-            (например, в HttpOnly cookie), а затем ответить перенаправлением
+            Обработчик должен создать независимые случайные <code>state</code> и <code>code_verifier</code>, вычислить <code>code_challenge</code> методом S256 и сохранить state и verifier в серверной сессии, связанной с этим браузером. Для локального теста допустимы отдельные first-party HttpOnly cookies. Затем ответить перенаправлением
             <code>303 See Other</code>. В заголовке <code>Location</code> укажите страницу
             <code>https://portal.example/explore/4</code> (замените домен на реальный адрес Dev
-            Portal) с двумя параметрами: <code>state</code> и <code>redirect_uri</code>.
+            Portal) с четырьмя параметрами: <code>state</code>, <code>redirect_uri</code>, <code>code_challenge</code> и <code>code_challenge_method=S256</code>. Verifier в URL не передаётся.
           </p>
           <CodeBlock
             title="Ответ сервера бота · HTTP 303 и заголовки"
@@ -407,7 +406,7 @@
             сервера бота к EchoTalk: перенаправление выполняет браузер пользователя.
           </p>
 
-          <h3>Что такое state и как его создать</h3>
+          <h3>Что такое state и PKCE S256</h3>
           <p>
             <code>state</code> — случайная строка для проверки одной попытки установки. Её создаёт
             <strong>ваш сервер бота</strong> при каждом вызове <code>/oauth/start</code>. Она
@@ -446,10 +445,13 @@
             </div>
           </div>
           <CodeBlock
-            title="Go · создание state (пример)"
+            title="Go · создание state и PKCE (пример)"
             :code="oauthStateGoExample"
             @copy="copyCode(oauthStateGoExample)"
           />
+          <p>
+            PKCE обязателен: verifier — независимая случайная строка из 43–128 допустимых символов (A–Z, a–z, 0–9, точка, подчёркивание, тильда, дефис). Challenge — Base64URL без padding от SHA-256 по ASCII verifier (43 символа). Метод <code>plain</code> не поддерживается. Храните verifier на стороне бота вместе со state, не передавайте его в Dev Portal. При callback атомарно погасите серверное состояние перед обменом; отсутствие или несовпадение любого параметра требует новой авторизации.
+          </p>
           <p>
             Вы можете реализовать <code>/oauth/start</code> и <code>/oauth/callback</code> на любом
             серверном языке. Форматы запросов и ответов приведены выше; доступ к исходникам EchoTalk
@@ -479,8 +481,8 @@
                   <td><code>POST /oauth/authorize</code></td>
                   <td>
                     <code>bot_id</code>, <code>server_id</code>, <code>scopes</code>,
-                    <code>state</code>; <code>redirect_uri</code> — для выбора зарегистрированного
-                    callback
+                    <code>state</code>, <code>redirect_uri</code>, <code>code_challenge</code>,
+                    <code>code_challenge_method=S256</code> — все обязательны
                   </td>
                   <td>
                     <code>200</code>: JSON с <code>code</code>, <code>state</code>,
@@ -491,7 +493,7 @@
                   <td><code>POST /oauth/token</code></td>
                   <td>
                     <code>grant_type=authorization_code</code>, <code>code</code>,
-                    <code>client_id</code>, <code>client_secret</code>, <code>redirect_uri</code>
+                    <code>client_id</code>, <code>client_secret</code>, <code>redirect_uri</code>, <code>code_verifier</code>
                   </td>
                   <td>
                     <code>200</code>: <code>access_token</code>, <code>refresh_token</code>,
@@ -516,8 +518,7 @@
             <code>/explore/4</code> пользователь выбирает сервер и разрешения. При нажатии
             «Авторизовать» Dev Portal отправляет <strong>POST-запрос с JSON</strong> на API EchoTalk
             <code>/oauth/authorize</code> от имени вошедшего пользователя. В запросе есть ID бота и
-            сервера, выбранные разрешения, а также <code>state</code> и <code>redirect_uri</code> из
-            адреса страницы. Client Secret здесь <strong>не передаётся</strong>. В примере ниже
+            сервера, выбранные разрешения, а также <code>state</code>, <code>redirect_uri</code>, <code>code_challenge</code> и <code>code_challenge_method</code> из адреса страницы. Client Secret здесь <strong>не передаётся</strong>. В примере ниже
             опущены заголовки пользовательской сессии, которыми управляет сайт Dev Portal, а не
             сервер бота.
           </p>
@@ -582,7 +583,7 @@
             После успешной проверки <code>state</code> <strong>сам сервер бота</strong> отправляет
             POST-запрос с JSON на <code>https://jiechotalk.ru:8443/oauth/token</code>. Этот запрос
             не выполняется из браузера. В нём указываются <code>code</code>, Client ID, Client
-            Secret и зарегистрированный Redirect URI. После успешного обмена кода EchoTalk создаёт
+            Secret, зарегистрированный Redirect URI и исходный <code>code_verifier</code>. После успешного обмена кода EchoTalk создаёт
             или активирует установку бота.
           </p>
           <CodeBlock
@@ -608,15 +609,14 @@
             <strong>Где хранятся секреты?</strong>
             <span>
               Не передавайте Client Secret, access token и refresh token в Dev Portal, JavaScript
-              браузера, URL или логи. При OAuth-установке в браузере передаются только временный
-              <code>code</code> и <code>state</code>. Redirect URI при обмене кода должен точно
+              браузера, URL или логи. В URL браузера передаются только публичные параметры установки, challenge, временный <code>code</code> и <code>state</code>; verifier не передаётся в URL или JavaScript. Redirect URI при обмене кода должен точно
               совпадать с зарегистрированным адресом.
             </span>
           </div>
 
           <h3>Как обновлять токены</h3>
           <p>
-            Access token действует 15 минут. Для продления доступа сервер бота использует refresh
+            Access token действует 15 минут. Обычная ротация refresh token не отзывает ранее выданный access token до истечения его срока или отдельного отзыва. Для продления доступа сервер бота использует refresh
             token (срок действия — 30 дней) и отправляет запрос
             <code>POST /oauth/token/refresh</code>. В ответ приходит новая пара токенов. Сохраните
             новый refresh token вместо старого: предыдущий после ротации использовать нельзя. При
@@ -646,7 +646,7 @@
                 <tr>
                   <td><code>400</code></td>
                   <td>
-                    Неверные поля, <code>state</code>, несовпадение <code>redirect_uri</code>,
+                    Неверные поля, <code>state</code>, отсутствующий или неправильный PKCE, несовпадение <code>redirect_uri</code>,
                     истёкший или уже использованный код
                   </td>
                   <td>Проверить параметры и при необходимости начать новую попытку авторизации</td>
@@ -674,9 +674,14 @@
                   <td>Не пытаться повторить установку поверх действующей</td>
                 </tr>
                 <tr>
+                  <td><code>429</code> / <code>503</code></td>
+                  <td>Превышение квоты OAuth / недоступность защитной зависимости</td>
+                  <td>Учитывать Retry-After, если он возвращён; при неопределённом результате обмена проверить установку, не повторять его автоматически</td>
+                </tr>
+                <tr>
                   <td><code>500</code></td>
                   <td>Внутренняя ошибка или недоступность зависимостей</td>
-                  <td>Повторить позже; не выводить секреты в логи</td>
+                  <td>Проверить состояние установки перед новой попыткой; не выводить секреты в логи</td>
                 </tr>
               </tbody>
             </table>
@@ -700,6 +705,10 @@
             запуска нужны установленный Go, PowerShell и тестовый бот со своими Client ID и Client
             Secret.
           </p>
+          <div class="callout callout--warning">
+            <strong>Предварительное условие: разрешение оператора.</strong>
+            <span>Loopback OAuth URL запрещены по умолчанию. Оператор должен разрешить только ID отдельного тестового BotApp в <code>BOT_OAUTH_LOOPBACK_BOT_IDS</code> на контролируемом стенде. Публичность или владение ботом не заменяют allowlist. Используйте доверенные HTTPS origins API и Dev Portal этого же стенда; локальный demo не принимает HTTP API. Если разрешение не выдано, используйте собственный HTTPS callback, не ослабляйте серверную политику.</span>
+          </div>
           <p>
             <a
               class="docs-secondary-action"
@@ -720,15 +729,11 @@
             </li>
             <li>
               <strong>Откройте PowerShell на своём компьютере.</strong>
-              Скопируйте команды ниже целиком. Укажите публичный HTTPS-адрес Dev Portal из браузера
-              (без пути, например <code>https://portal.example</code>), ID своего тестового бота и
-              его OAuth-credentials. Команды скачивают пример с этого сайта в текущую папку и
-              запускают его на <code>127.0.0.1:3001</code>.
-              <strong>Перед запуском можно открыть Go-файл и проверить его код.</strong>
+              Скопируйте команды ниже целиком. Укажите доверенные HTTPS-адреса API и Dev Portal разрешённого стенда (без пути), ID своего тестового бота и его OAuth-credentials. Сначала скачайте и проверьте Go-файл; отдельной командой запустите его на <code>127.0.0.1:3001</code>. Для запуска доступ к исходникам EchoTalk не требуется. После проверки выполните <code>go run ./echotalk-oauth-demo.go</code> (порт 3001 должен быть свободен).
             </li>
           </ol>
           <CodeBlock
-            title="PowerShell · скачать и запустить Go OAuth-пример"
+            title="PowerShell · скачать и проверить Go OAuth-пример"
             :code="oauthDemoPowerShellExample"
             @copy="copyCode(oauthDemoPowerShellExample)"
           />
@@ -736,7 +741,7 @@
             <li>
               <strong>Откройте публичную карточку своего бота.</strong>
               В Dev Portal нажмите «Добавить на сервер», выберите сервер и подтвердите разрешения.
-              Браузер сначала откроет локальный <code>/oauth/start</code>, затем страницу установки,
+              Браузер сначала откроет локальный <code>/oauth/start</code> (HTTP <code>303 See Other</code>), затем страницу установки,
               затем вернётся на локальный <code>/oauth/callback</code>. Dev Portal работает на своём
               публичном адресе — запускать сайт EchoTalk на localhost не нужно.
             </li>
@@ -746,7 +751,7 @@
               <code>http://127.0.0.1:3001/oauth/success</code> с текстом
               <code>OAuth callback and /bot/me succeeded</code>. В Dev Portal во вкладке «Установки»
               появится активная установка. При повторном открытии старого callback обработчик должен
-              отклонить запрос: <code>state</code> уже использован.
+              отклонить запрос: cookie очищены, а код одноразовый. Не считайте прямое открытие страницы success доказательством обмена токенов.
             </li>
           </ol>
           <div class="callout callout--warning">
@@ -756,7 +761,7 @@
               сообщения. Client Secret вводится в PowerShell через скрытый ввод и доступен только в
               переменных среды локального процесса и запущенного Go-примера, но не в браузере или
               публичном Go-файле. Программа работает только на <code>127.0.0.1:3001</code>,
-              использует проверку <code>state</code> и защищённый HTTPS-запрос к EchoTalk API. Не
+              использует проверку <code>state</code>, PKCE S256 и защищённый HTTPS-запрос к EchoTalk API. Не
               используйте этот тестовый сервер как production-реализацию.
             </span>
           </div>
@@ -767,8 +772,7 @@
             <strong>публичный HTTPS</strong> на стороне бота. Для боевого бота используйте
             собственный HTTPS-сервер, безопасное хранение и обновление токенов, серверные сессии и
             отдельную обработку ошибок. Сейчас отдельного режима установки приватного бота через
-            публичную карточку нет. После теста удалите локальные OAuth-адреса и отключите
-            публичность QA-бота. Остановите Go-сервер через <code>Ctrl+C</code>, затем удалите
+            публичную карточку нет. После теста отзовите тестовую установку, удалите локальные OAuth-адреса и отключите публичность QA-бота. Оператор должен удалить ID из тестового allowlist. Остановите Go-сервер через <code>Ctrl+C</code>, затем удалите
             секреты из PowerShell:
             <code>Remove-Item Env:ECHOTALK_CLIENT_SECRET -ErrorAction SilentlyContinue</code>.
           </p>
@@ -886,14 +890,14 @@
               <strong>Получите временный токен соединения.</strong> Сервер бота отправляет
               <code>POST /bot/gateway/session</code> с
               <code>Authorization: Bearer &lt;BOT_ACCESS_TOKEN&gt;</code>. В ответ приходит
-              <code>session_token</code>; не подменяйте им REST access token.
+              <code>session_token</code>; он одноразовый, действует 300 секунд до использования. Для каждой новой попытки upgrade получите новый токен; не подменяйте им REST access token.
             </li>
             <li>
               <strong>Подключитесь к WebSocket.</strong> Серверный WebSocket-клиент открывает
               <code>wss://jiechotalk.ru:8443/bot/gateway/ws</code>, передавая
               <code>Authorization: Bearer &lt;GATEWAY_SESSION_TOKEN&gt;</code>
               в HTTP-заголовке соединения. Обычный браузерный WebSocket API такой заголовок вручную
-              не устанавливает: используйте серверный клиент.
+              не устанавливает: используйте серверный клиент без Origin (upgrade с Origin отклоняется).
             </li>
             <li>
               <strong>Получите <code>hello</code>.</strong> EchoTalk сообщает интервал
@@ -919,7 +923,7 @@
             @copy="copyCode(gatewayFramesExample)"
           />
           <p>
-            Это краткая схема протокола, не готовый production-клиент. Точную структуру событий и
+            WebSocket resume отдаёт не более 500 retained events без has_more. При большом backlog используйте GET /bot/events?after_seq=… и серверные meta.next_after_seq, meta.has_more; не вычисляйте cursor по количеству событий. Учитывайте 24-часовое окно retention и дедупликацию. Scope/subscription/lifecycle изменения могут скрывать старые события; не ожидайте непрерывной последовательности видимых seq. Это краткая схема протокола, не готовый production-клиент. Точную структуру событий и
             обработку ошибок <code>invalid_resume</code> смотрите в
             <button
               type="button"
@@ -1070,7 +1074,7 @@
           <p>
             EchoTalk применяет принцип наименьших привилегий. Media intent не передаёт capabilities
             напрямую: backend сам выводит разрешённые возможности из intent и повторно проверяет
-            scopes.
+            scopes. Для каждого intent нужны bot, voice.view, voice.connect и указанные дополнительные scopes в токене, текущих scopes приложения и scopes установки. Кроме базового bot, соответствующие права должны быть выданы в grants установки. Отдельно проверяются effective RBAC: room.view, voice.view, voice.connect и права intent без deny, членство, принадлежность голосовой комнаты серверу установки, room policy, активный BotApp и runtime-enabled установка без блокировки. Одного scope ceiling недостаточно. Владелец включает runtime через настройки подключения установки (PUT /dev/installations/{installationID}/webhook, enabled: true с актуальными остальными полями).
           </p>
 
           <div class="table-wrap">
@@ -1189,7 +1193,7 @@
 
           <p>
             Клиент передаёт только <code>intent</code>. Поля publish/subscribe не принимаются как
-            источник полномочий — capabilities определяет backend.
+            источник полномочий — capabilities определяет backend. Создание и refresh повторно проверяют текущие scopes, effective RBAC, runtime и политику комнаты. GET/List/Disconnect также проверяют bot, voice.view, voice.connect и доступ к session по её сохранённому intent и текущему поколению; недоступная session может быть скрыта как 404.
           </p>
 
           <CodeBlock
@@ -1211,7 +1215,7 @@
             <span>
               Поля <code>token</code> и <code>livekit_url</code> выдаются только Create/Refresh.
               Обычные GET/List/Disconnect responses не должны содержать token, livekit room или
-              participant identity.
+              participant identity. При отзыве scopes или смене lifecycle epoch старые leases не восстанавливаются после возврата прав. Уже выданный LiveKit JWT может кратковременно пройти handshake до серверного удаления участника по signed callback/worker; не обещается мгновенная блокировка любого handshake.
             </span>
           </div>
         </section>
@@ -1421,9 +1425,7 @@ import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 
 // Загружаем тяжёлые просмотрщики спецификаций только по запросу пользователя.
-const StoplightReference = defineAsyncComponent(
-  () => import('@/components/docs/StoplightReference'),
-)
+const StoplightReference = defineAsyncComponent(() => import('@/components/docs/StoplightReference'))
 const AsyncApiReference = defineAsyncComponent(() => import('@/views/AsyncApiReference.vue'))
 
 type NavItem = {
@@ -1550,32 +1552,32 @@ const navigation: NavGroup[] = [
 const scopeMatrix: ScopeMatrixRow[] = [
   {
     intent: 'stats_only',
-    scopes: ['voice.connect'],
+    scopes: ['bot', 'voice.view', 'voice.connect'],
     description: 'Создать session без media publish/subscribe.',
   },
   {
     intent: 'listen',
-    scopes: ['voice.connect', 'voice.listen'],
+    scopes: ['bot', 'voice.view', 'voice.connect', 'voice.listen'],
     description: 'Получать аудио участников.',
   },
   {
     intent: 'speak',
-    scopes: ['voice.connect', 'voice.speak'],
+    scopes: ['bot', 'voice.view', 'voice.connect', 'voice.speak'],
     description: 'Публиковать аудио.',
   },
   {
     intent: 'listen_and_speak',
-    scopes: ['voice.connect', 'voice.listen', 'voice.speak'],
+    scopes: ['bot', 'voice.view', 'voice.connect', 'voice.listen', 'voice.speak'],
     description: 'Одновременно слушать и публиковать аудио.',
   },
   {
     intent: 'video_publish',
-    scopes: ['voice.connect', 'voice.speak'],
+    scopes: ['bot', 'voice.view', 'voice.connect', 'voice.speak'],
     description: 'Публиковать video track с источником CAMERA.',
   },
   {
     intent: 'screen_share_publish',
-    scopes: ['voice.connect', 'voice.speak'],
+    scopes: ['bot', 'voice.view', 'voice.connect', 'voice.speak'],
     description: 'Публиковать video track с источником SCREEN_SHARE.',
   },
 ]
@@ -1653,7 +1655,7 @@ const authHeaderExample = `Authorization: Bearer YOUR_BOT_ACCESS_TOKEN`
 
 // Демонстрационные значения не являются рабочими секретами.
 const oauthDemoPowerShellExample = `# Откройте PowerShell в пустой папке. Нужен установленный Go.
-$env:ECHOTALK_API_URL = "https://jiechotalk.ru:8443"
+$env:ECHOTALK_API_URL = (Read-Host "Доверенный HTTPS-адрес API разрешённого стенда").TrimEnd('/')
 $env:ECHOTALK_PORTAL_URL = (Read-Host "HTTPS-адрес Dev Portal").TrimEnd('/')
 $env:ECHOTALK_BOT_ID = Read-Host "ID вашего тестового бота"
 $env:ECHOTALK_REDIRECT_URI = "http://127.0.0.1:3001/oauth/callback"
@@ -1663,9 +1665,10 @@ $env:ECHOTALK_CLIENT_SECRET = [System.Net.NetworkCredential]::new("", $clientSec
 Remove-Variable clientSecret
 
 # Скачайте публичный исходный файл, затем изучите его перед запуском.
-Invoke-WebRequest -Uri "$($env:ECHOTALK_PORTAL_URL)/examples/oauth-demo/main.go" -OutFile "./echotalk-oauth-demo.go"
-# Запустите свой локальный HTTP-сервер (порт 3001 должен быть свободен).
-go run ./echotalk-oauth-demo.go`
+Invoke-WebRequest -Uri "$($env:ECHOTALK_PORTAL_URL)/example/oauth/main.go" -OutFile "./echotalk-oauth-demo.go"
+# Изучите файл перед запуском.
+Get-Content ./echotalk-oauth-demo.go
+# Только после проверки выполните отдельно: go run ./echotalk-oauth-demo.go`
 
 const oauthStartRequestExample = `GET /oauth/start HTTP/1.1
 Host: mybot.ru
@@ -1675,18 +1678,28 @@ Host: mybot.ru
 const oauthStartResponseExample = `HTTP/1.1 303 See Other
 Cache-Control: no-store
 Set-Cookie: et_oauth_state=<STATE>; Path=/oauth; Max-Age=600; HttpOnly; Secure; SameSite=Lax
-Location: https://portal.example/explore/4?state=<STATE>&redirect_uri=https%3A%2F%2Fmybot.ru%2Foauth%2Fcallback
+Referrer-Policy: no-referrer
+Location: https://portal.example/explore/4?state=<STATE>&redirect_uri=https%3A%2F%2Fmybot.ru%2Foauth%2Fcallback&code_challenge=<S256_CHALLENGE>&code_challenge_method=S256
 
 # Для HTTPS cookie обязательно имеет флаг Secure.`
 
-const oauthStateGoExample = `// В обработчике GET /oauth/start. Импорты: crypto/rand, encoding/base64, net/http.
+const oauthStateGoExample = `// В обработчике GET /oauth/start. Импорты: crypto/rand, crypto/sha256, encoding/base64, net/http.
 b := make([]byte, 32)
 if _, err := rand.Read(b); err != nil {
     http.Error(w, "internal error", http.StatusInternalServerError)
     return
 }
 state := base64.RawURLEncoding.EncodeToString(b)
-// Сохраните state в сессии или HttpOnly cookie для последующей проверки.`
+v := make([]byte, 32)
+if _, err := rand.Read(v); err != nil {
+    http.Error(w, "internal error", http.StatusInternalServerError)
+    return
+}
+verifier := base64.RawURLEncoding.EncodeToString(v)
+digest := sha256.Sum256([]byte(verifier))
+challenge := base64.RawURLEncoding.EncodeToString(digest[:])
+// Сохраните state и verifier в серверной сессии (10 минут, одноразово).
+// В Location передайте state и challenge, но никогда verifier.`
 
 const authorizeExample = `POST /oauth/authorize
 Content-Type: application/json
@@ -1694,9 +1707,11 @@ Content-Type: application/json
 {
   "bot_id": 4,
   "server_id": 1,
-  "scopes": ["bot", "room.view"],
+  "scopes": ["bot", "room.view", "room.sendMessage"],
   "state": "<STATE_FROM_OAUTH_START>",
-  "redirect_uri": "https://mybot.ru/oauth/callback"
+  "redirect_uri": "https://mybot.ru/oauth/callback",
+  "code_challenge": "<S256_CHALLENGE>",
+  "code_challenge_method": "S256"
 }`
 
 const authorizeResponseExample = `HTTP/1.1 200 OK
@@ -1724,7 +1739,8 @@ Content-Type: application/json
   "code": "<ONE_TIME_CODE>",
   "client_id": "<CLIENT_ID>",
   "client_secret": "<CLIENT_SECRET>",
-  "redirect_uri": "https://mybot.ru/oauth/callback"
+  "redirect_uri": "https://mybot.ru/oauth/callback",
+  "code_verifier": "<ORIGINAL_VERIFIER>"
 }`
 
 const tokenResponseExample = `HTTP/1.1 200 OK
@@ -1735,7 +1751,7 @@ Content-Type: application/json
   "token_type": "Bearer",
   "expires_in": 900,
   "refresh_token": "<BOT_REFRESH_TOKEN>",
-  "scope": "bot room.view"
+  "scope": "bot room.view room.sendMessage"
 }`
 
 const refreshTokenExample = `{

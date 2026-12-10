@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const view = readFileSync(new URL('../src/views/DocumentationView.vue', import.meta.url), 'utf8')
+const prose = view.replace(/\s+/g, ' ')
 
 function example(name) {
   const prefix = `const ${name} = ` + '`'
@@ -53,7 +54,7 @@ test('OAuth errors are documented as the real API error field, not Voice/Media e
   for (const status of [400, 401, 403, 404, 409, 500]) {
     assert.ok(view.includes(`<code>${status}</code>`), `missing HTTP ${status}`)
   }
-  assert.match(view, /refresh token у бота уже истёк/)
+  assert.match(prose, /refresh token у бота уже истёк/)
 })
 
 test('Gateway guide includes each frame and separates access from session tokens', () => {
@@ -81,10 +82,10 @@ test('Webhook guidance validates the original body and timestamp with HMAC and t
 
 test('Security guidance never teaches putting OAuth secrets in browser or logging callback codes', () => {
   assert.match(view, /не передаются/)
-  assert.match(view, /не следует записывать целиком в access-логи/)
+  assert.match(prose, /не следует записывать целиком в access-логи/)
   assert.match(view, /Cache-Control: no-store/)
   assert.match(view, /Referrer-Policy: no-referrer/)
-  assert.match(view, /Для установки бота другими пользователями нужен <strong>публичный HTTPS<\/strong>/)
+  assert.match(prose, /Для установки бота другими пользователями нужен <strong>публичный HTTPS<\/strong>/)
   assert.match(view, /отдельного режима установки приватного бота/)
   assert.doesNotMatch(view, /client_secret.*localStorage/i)
 })

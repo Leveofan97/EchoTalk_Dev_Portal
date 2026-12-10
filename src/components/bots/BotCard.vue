@@ -10,7 +10,7 @@
           {{ statusText }}
         </span>
       </div>
-      <Badge v-if="bot.is_public" variant="success">В каталоге</Badge>
+      <Badge v-if="bot.is_public && bot.status === 'active'" variant="success">В каталоге</Badge>
     </div>
 
     <p class="bot-description">{{ description }}</p>
@@ -34,17 +34,17 @@ import { computed } from 'vue'
 import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
-import type { BotApp } from '@/types'
+import type { BotSummary } from '@/types'
 
 interface Props {
-  bot: BotApp
+  bot: BotSummary
 }
 
 const props = defineProps<Props>()
 
 defineEmits<{
-  edit: [bot: BotApp]
-  manage: [bot: BotApp]
+  edit: [bot: BotSummary]
+  manage: [bot: BotSummary]
 }>()
 
 const isValidBot = computed(() => {

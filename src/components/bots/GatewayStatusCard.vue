@@ -20,7 +20,8 @@
     <template v-if="status">
       <div class="diagnostic-summary">
         <Badge :variant="statusBadgeVariant">{{ gatewayConnectionLabel(status.status) }}</Badge>
-        <span v-if="!transportActive">Сейчас выбран другой способ доставки — отсутствие Gateway-подключения нормально.</span>
+        <span v-if="transportActive === null">Не удалось подтвердить сохранённый способ доставки.</span>
+        <span v-else-if="!transportActive">Сейчас выбран другой способ доставки — отсутствие Gateway-подключения нормально.</span>
         <span v-else-if="status.status === 'connected'">Бот подключён к Gateway. События требуют подтверждения от клиента.</span>
         <span v-else>Для получения событий по WebSocket клиент бота должен установить соединение.</span>
       </div>
@@ -67,6 +68,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useSessionView } from '@/composables/useSessionView'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -75,13 +77,14 @@ import { diagnosticDate, diagnosticNumber, diagnosticSequence, gatewayConnection
 
 const props = withDefaults(defineProps<{
   installationId: number
-  transportActive?: boolean
+  transportActive?: boolean | null
 }>(), { transportActive: true })
 
 const status = ref<InstallationGatewayStatus | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 let requestGeneration = 0
+const isCurrentView = useSessionView()
 
 const statusBadgeVariant = computed<'success' | 'warning' | 'default'>(() => {
   if (status.value?.status === 'connected') return 'success'
@@ -90,6 +93,7 @@ const statusBadgeVariant = computed<'success' | 'warning' | 'default'>(() => {
 })
 
 const load = async () => {
+  if (!isCurrentView()) return
   const generation = ++requestGeneration
   const requestedInstallationId = props.installationId
   status.value = null
@@ -102,13 +106,15 @@ const load = async () => {
   loading.value = true
   try {
     const response = await botsApi.getInstallationGatewayStatus(requestedInstallationId)
+    if (!isCurrentView()) return
     if (requestedInstallationId !== props.installationId || generation !== requestGeneration) return
-    if (response.error || !response.data) {
+    if (response.error || !response.data || String(response.data.installation_id) !== String(requestedInstallationId)) {
       error.value = response.error || 'Сервер не вернул состояние Gateway'
       return
     }
     status.value = response.data
   } catch (err: unknown) {
+    if (!isCurrentView()) return
     if (requestedInstallationId !== props.installationId || generation !== requestGeneration) return
     error.value = err instanceof Error ? err.message : 'Не удалось загрузить состояние Gateway'
   } finally {

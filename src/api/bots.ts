@@ -1,8 +1,9 @@
 // api/bots.ts
-import { api } from './http'
-import type { BotApp, BotCredential, CreateBotPayload, ServerForInstall } from '@/types'
-import { makeApiRequest } from './http'
+import { api, makeApiRequest } from './http'
+import type { BotApp, BotSummary, BotPublication, BotCredential, CreateBotPayload, UpdateBotPayload, ServerForInstall } from '@/types'
 import { revokeBotInstallationPath } from '@/utils/installationRoutes'
+import { normalizeRuntimeLimits } from '@/utils/runtimeLimits'
+import type { ApiResponse } from './http'
 
 export interface CreateCredentialsResponse {
   client_id: string
@@ -20,7 +21,7 @@ export interface BotInstallation {
   server_name: string
   server_avatar?: string
   status: string
-  granted_scopes?: string[]
+  granted_scopes?: string[] | null
   event_delivery?: string
   created_at: string
   revoked_at?: string
@@ -36,11 +37,11 @@ export interface PublicBotInfo {
   owner_name: string
   owner_avatar: string
   server_count: number
-  scopes: string[]
+  scopes: string[] | null
 }
 
 export interface PublicBotDetail {
-  id: string
+  id: number
   name: string
   description: string
   readme_md?: string
@@ -67,36 +68,12 @@ export interface BotAvailableScope {
   sensitive?: boolean
 }
 
-export interface ExchangeTokenPayload {
-  grant_type: 'authorization_code'
-  code: string
-  client_id: string
-  client_secret: string
-  redirect_uri: string
-  code_verifier: string
-}
-
-export interface TokenExchangeResponse {
-  access_token: string
-  token_type: string
-  expires_in: number
-  refresh_token: string
-  scope: string
-}
-
-export interface RefreshTokenPayload {
-  grant_type: 'refresh_token'
-  refresh_token: string
-  client_id: string
-  client_secret: string
-}
-
 export interface InstallationWebhookConfig {
   installation_id: number
   webhook_url: string
   command_base_url: string
   event_delivery: 'webhook' | 'websocket'
-  subscribed_events: string[]
+  subscribed_events: string[] | null
   last_delivery_at?: string | null
   last_delivery_error?: string
   enabled: boolean
@@ -230,6 +207,18 @@ export interface BotReplayEventPayload {
   payload: BotReplayEventPayloadInner
 }
 
+export interface InstallationEventsMeta {
+  after_seq: number
+  next_after_seq: number
+  limit: number
+  has_more: boolean
+}
+
+export interface DeliveryListMeta {
+  count: number
+  limit?: number
+}
+
 export interface BotReplayEvent {
   event_id: string
   seq: number
@@ -241,19 +230,20 @@ export interface BotReplayEvent {
 
 export const botsApi = {
   // === ПУБЛИЧНЫЕ (без авторизации) ===
-  getPublicBots: () => api.get<PublicBotInfo[]>('/api/public-bots'),
+  getPublicBots: () => api.get<PublicBotInfo[]>('/api/public-bots', { auth: { mode: 'none' } }),
 
-  getPublicBotInfo: (id: string | number) => api.get<PublicBotDetail>(`/api/public-bots/${id}`),
+  getPublicBotInfo: (id: string | number) =>
+    api.get<PublicBotDetail>(`/api/public-bots/${id}`, { auth: { mode: 'none' } }),
 
   // === Dev Portal (требует авторизации) ===
-  getMyBots: () => api.get<BotApp[]>('/dev/bots'),
+  getMyBots: () => api.get<BotSummary[]>('/dev/bots'),
 
-  createBot: (data: CreateBotPayload) => api.post<BotApp>('/dev/bots', data),
+  createBot: (data: CreateBotPayload) => api.post<BotSummary>('/dev/bots', data),
 
   getBot: (id: string | number) => api.get<BotApp>(`/dev/bots/${id}`),
 
-  updateBot: (id: string | number, data: Partial<BotApp>) =>
-    api.put<BotApp>(`/dev/bots/${id}`, data),
+  updateBot: (id: string | number, data: UpdateBotPayload) =>
+    api.put<BotSummary>(`/dev/bots/${id}`, data),
 
   deleteBot: (id: string | number) => api.delete(`/dev/bots/${id}`),
 
@@ -289,7 +279,7 @@ export const botsApi = {
   revokeInstallation: (installation: Pick<BotInstallation, 'id' | 'server_id'>) =>
     api.delete(revokeBotInstallationPath(installation)),
 
-  publishBot: (id: string | number) => api.post<BotApp>(`/dev/bots/${id}/publish`),
+  publishBot: (id: string | number) => api.post<BotPublication>(`/dev/bots/${id}/publish`),
 
   getServersForInstall: (botId: string | number) =>
     api.get<ServerForInstall[]>(`/api/servers-for-bot-install?bot_id=${botId}`),
@@ -299,8 +289,11 @@ export const botsApi = {
   getInstallationGatewayStatus: (installationId: string | number) =>
     api.get<InstallationGatewayStatus>(`/dev/installations/${installationId}/gateway/status`),
 
-  getInstallationRuntimeLimits: (installationId: string | number) =>
-    api.get<BotRuntimeLimits>(`/dev/installations/${installationId}/runtime-limits`),
+  getInstallationRuntimeLimits: async (installationId: string | number): Promise<ApiResponse<BotRuntimeLimits>> => {
+    const response = await api.get<unknown>(`/dev/installations/${installationId}/runtime-limits`)
+    if (response.error) return { ...response, data: undefined }
+    return { ...response, data: normalizeRuntimeLimits(response.data, installationId) }
+  },
 
   getInstallationRuntimeProtectionStats: (installationId: string | number) =>
     api.get<BotRuntimeProtectionStats>(
@@ -323,12 +316,6 @@ export const botsApi = {
       redirect_uri: string
       redirect_to: string
     }>('/oauth/authorize', data),
-
-  exchangeToken: (data: ExchangeTokenPayload) =>
-    api.post<TokenExchangeResponse>('/oauth/token', data),
-
-  refreshBotToken: (data: RefreshTokenPayload) =>
-    api.post<TokenExchangeResponse>('/oauth/token/refresh', data),
 
   botMe: (token: string) => fetchBotApi('/bot/me', token),
 
@@ -364,31 +351,31 @@ export const botsApi = {
     ),
 
   getInstallationDeliveries: (installationId: string | number, limit = 20) =>
-    api.get<BotEventDelivery[]>(`/dev/installations/${installationId}/deliveries?limit=${limit}`),
+    api.get<BotEventDelivery[], DeliveryListMeta>(
+      `/dev/installations/${installationId}/deliveries?limit=${limit}`,
+    ),
 
   getDeliveryAttempts: (installationId: string | number, deliveryId: string) =>
-    api.get<BotEventDeliveryAttempt[]>(
+    api.get<BotEventDeliveryAttempt[], DeliveryListMeta>(
       `/dev/installations/${installationId}/deliveries/${deliveryId}/attempts`,
     ),
 
   getInstallationEvents: (installationId: string | number, afterSeq = 0, limit = 50) =>
-    api.get<BotReplayEvent[]>(
+    api.get<BotReplayEvent[], InstallationEventsMeta>(
       `/dev/installations/${installationId}/events?after_seq=${afterSeq}&limit=${limit}`,
     ),
 }
 
-const fetchBotApi = <T = any>(
+const fetchBotApi = <T = unknown>(
   endpoint: string,
   token: string,
   options: {
     method?: 'GET' | 'POST'
-    body?: any
+    body?: unknown
   } = {},
 ) =>
   makeApiRequest<T>(endpoint, {
     method: options.method || 'GET',
     body: options.body,
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    auth: { mode: 'bot', token },
   })

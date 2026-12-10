@@ -38,7 +38,7 @@
                   <input v-model="form.is_public" type="checkbox" class="ui-checkbox" :disabled="isLoading" />
                   <span>Показывать бота в публичном каталоге</span>
                 </label>
-                <p class="form-hint">Доступность установки по-прежнему определяется разрешениями и настройками сервера.</p>
+                <p class="form-hint">В каталоге отображаются только активные публичные боты. Установка зависит от разрешений и настроек сервера.</p>
               </div>
 
               <section class="form-group" aria-labelledby="edit-bot-scopes-title">
@@ -170,8 +170,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import type { BotApp } from '@/types'
+import type { BotApp, UpdateBotPayload } from '@/types'
 import type { BotAvailableScope } from '@/api/bots'
+import { useSessionView } from '@/composables/useSessionView'
 import { useBotsStore } from '@/stores/bots'
 import { requiredBotScopes, scopeTitle, uniqueBotScopes, updateBotScopes } from '@/utils/botScopeCatalog'
 import Button from '@/components/ui/Button.vue'
@@ -185,10 +186,11 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
-  submit: [data: Partial<BotApp> & { scopes?: string[] }]
+  submit: [data: UpdateBotPayload]
 }>()
 
 const botsStore = useBotsStore()
+const isCurrentView = useSessionView()
 const { availableScopes } = storeToRefs(botsStore)
 const uniqueScopes = computed(() => uniqueBotScopes(availableScopes.value))
 
@@ -284,11 +286,13 @@ const clearScopeFilters = () => {
 
 let loadRequestId = 0
 const loadScopes = async () => {
+  if (!isCurrentView()) return
   const requestId = ++loadRequestId
   scopesLoading.value = true
   scopesError.value = ''
   try {
     const scopes = await botsStore.fetchAvailableScopes()
+    if (!isCurrentView()) return
     if (requestId !== loadRequestId || !props.isOpen) return
     if (scopes.length === 0) {
       scopesError.value = 'Не удалось загрузить каталог разрешений. Сохранение изменений временно недоступно.'
@@ -336,6 +340,7 @@ const close = () => {
 }
 
 const handleSubmit = () => {
+  if (!isCurrentView()) return
   localError.value = ''
   if (!props.bot || scopesLoading.value || scopesError.value) return
 

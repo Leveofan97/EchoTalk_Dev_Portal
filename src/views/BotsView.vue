@@ -81,17 +81,19 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
+import { useSessionView } from '@/composables/useSessionView'
 import { useBotsStore } from '@/stores/bots'
 import Button from '@/components/ui/Button.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import Card from '@/components/ui/Card.vue'
 import BotCard from '@/components/bots/BotCard.vue'
 import CreateBotModal from '@/components/bots/CreateBotModal.vue'
-import type { BotApp } from '@/types'
+import type { BotSummary } from '@/types'
 
 const router = useRouter()
 const route = useRoute()
 const botsStore = useBotsStore()
+const isCurrentView = useSessionView()
 
 const showCreateModal = ref(route.query.create === '1')
 
@@ -106,7 +108,7 @@ const draftBots = computed(() => validBots.value.filter(bot => bot.status === 'd
 
 // ✅ Фильтруем только валидные боты
 const validBots = computed(() => {
-  return botsStore.bots.filter((bot): bot is BotApp =>
+  return botsStore.bots.filter((bot): bot is BotSummary =>
     bot &&
     typeof bot === 'object' &&
     bot.id !== undefined &&
@@ -120,19 +122,21 @@ watch(() => route.query.create, (value) => {
 
 onMounted(() => { void loadBots() })
 
-const loadBots = () => botsStore.fetchBots()
+const loadBots = () => { if (isCurrentView()) return botsStore.fetchBots() }
 
 const closeCreateModal = () => {
   showCreateModal.value = false
   if (route.query.create === '1') void router.replace({ name: 'bots' })
 }
 
-const handleManage = (bot: BotApp) => {
+const handleManage = (bot: BotSummary) => {
+  if (!isCurrentView()) return
   if (!bot?.id) return
   router.push(`/bots/${bot.id}/manage`)
 }
 
 const handleCreated = (botId: number) => {
+  if (!isCurrentView()) return
   showCreateModal.value = false
   void router.push({ name: 'bot-manage', params: { id: botId } })
 }

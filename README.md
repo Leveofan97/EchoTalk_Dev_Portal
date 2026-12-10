@@ -1,12 +1,12 @@
 # EchoTalk Bot Developer Portal — Статус реализации
 
-**Дата обновления:** 2026-11-25
+**Дата обновления:** 2026-12-09
 
 **Версия ТЗ:** Bot Developer Portal.pdf (февраль 2026)  
-**Исторический базовый релиз:** release 0.22.0; backend Bot Platform работает на VPS. Последующие изменения DP 3.10.1 прошли локальный staging, но развёртывание всего актуального security-набора на VPS и post-deploy regression ещё не подтверждены. Формальные Docker/Git release-теги по-прежнему не обязательны.  
-**Текущий рабочий статус:** backend Bot Platform реализован, исторические backend smoke/E2E, media duration/recovery и ограниченные эксплуатационные проверки 2026-11-18—19 пройдены. P4.0.1–P4.0.6 закрыты в историческом объёме, P4.0.8 принят по проверенным сценариям, P4.0.10 закрыт частично. DP 3.9.1–3.9.5: локальный OAuth E2E и Developer Onboarding завершены (84/84 тестов предыдущей серии). **DP 3.10.1 — OAuth & Tokens Security Audit завершён в запланированном объёме (STAGING VERIFIED, 2026-11-25): финальная регрессия 110 PASS / 0 FAIL / 4 SKIP; все четыре пропущенных блока проверены отдельно, 12/12 контрольных блоков завершены.** Полный security audit, публичная публикация Dev Portal и production-проверка накопленных исправлений ещё не завершены.
+**Исторический базовый релиз:** release 0.22.0; backend Bot Platform работает на VPS. Накопленные исправления DP 3.10.1–3.10.2 и C1–C8 (включая r11 privacy) приняты на локальном staging в указанном ниже объёме. Развёртывание всего актуального набора на VPS и post-deploy regression не подтверждены. Формальные Docker/Git release-теги не обязательны.
+**Текущий рабочий статус:** backend Bot Platform и Dev Portal реализованы; DP 3.9.1–3.9.5 приняты по локальному OAuth E2E/onboarding. DP 3.10.1 — STAGING VERIFIED (2026-11-25, 110 PASS / 0 FAIL / 4 SKIP, четыре блока отдельно проверены); DP 3.10.2 — STAGING VERIFIED WITH KNOWN COVERAGE GAPS (2026-12-04, 8/8 наборов без FAIL). **Compatibility Gate C1–C8 — ACCEPTED ON STAGING WITH KNOWN COVERAGE GAPS (2026-12-09), включая C8-r10 WebSocket ordering/security и восстановленный редактор приватности C8-r11.** Существующие ограничения и SKIP не считаются пройденными; весь Security Audit и production sign-off ещё не завершены. Исторические результаты P3/P4 сохранены ниже.
 
-**Следующий этап: DP 3.10.2 — RBAC & IDOR Security Audit.** Перед обновлением VPS — backup, проверка миграций и совместимости, план rollback и post-deploy smoke. Затем DP 3.10.3–3.10.4, DP 3.11 — финальный общеплатформенный E2E/regression, DP 3.12 — публикация/production readiness и решение GO / NO-GO. Формальные RC1/Git/Docker-теги не обязательны; release-blocking security риски остаются обязательными к рассмотрению.
+**Текущий этап: DP 3.10.3 — User WebSocket, Browser & HTTP Security Audit (START / INVENTORY).** Включает ревизию всех пользовательских WS-событий, их безопасности и функциональной корректности, затем auth/session и browser/HTTP. Electron Security (.6) выделен в самостоятельную задачу вне текущего релизного пула. Далее — компактные DP 3.10.4, DP 3.11 и DP 3.12. Целевой публичный выпуск веб-клиента и Dev Portal — пятница 2026-12-11, резерв 2026-12-12–13 (конец недели); это рабочий план, а не безусловный GO. Подробности и критерии — §9.6. Новая постановка: `EchoTalk_DP_3.10.3_Handoff.md`.
 
 **Обозначение:** исторические `P3.9.x` ниже — этапы **backend Voice/Media API**; новые `DP 3.9.x–3.12` — этапы **Dev Portal**. Это разные дорожные карты.
 
@@ -92,25 +92,28 @@
 - **P4.0.8 Gateway + Media Enforcement / Recovery — ✅ принят по проведённым bounded/E2E и integration-тестам; infra fault windows и глубокие Go/backlog метрики отложены.**
 - **P4.0.10 Operational Readiness / Backup / Smoke — ⚠️ частично завершён; пройдены backup/restore, healthchecks, API/Gateway/Slash/Voice smoke, metrics; известные security/infra риски отложены.**
 
-**Dev Portal — отдельная линейка DP (новое по состоянию на 2026-11-25):**
+**Dev Portal — отдельная линейка DP (по состоянию на 2026-12-09):**
 
 - **DP 3.1–3.8 — ✅** основные UX/onboarding-страницы, создание и настройки бота, credentials, OAuth-настройки, установки, webhook/gateway diagnostics, каталог и API-документация реализованы в предыдущих итерациях.
 - **DP 3.8.1 — ✅** README бота (`readme_md`, ограничение 64 КБ), Markdown-редактор и безопасное отображение в публичной карточке.
 - **DP 3.9 — ✅ по локальному QA:** frontend tests, read-only API smoke, Bot REST/Gateway и OAuth refresh/revoke пройдены в описанных сценариях; полный публичный E2E не выполнялся.
 - **DP 3.9.1 — ✅ OAuth redirect flow:** `OAuth Start URL`, браузерный redirect на Go backend бота, `state`, callback, обмен кода и `/bot/me` подтверждены реальным локальным тестом; ручная выдача кода в модальном окне заменена автоматическим переходом.
-- **DP 3.9.x UI/docs (этапы 3.9.1–3.9.5) — ✅ по реализованным изменениям:** единый вид OAuth Start URL/Redirect URI, HTTP-контракты, end-to-end Quick Start, устранение ссылок на приватный исходный код и путаницы localhost/HTTPS, публичный Go OAuth demo в `public/examples/oauth-demo/main.go`.
-- **DP 3.10 — 🚧** Security Audit в работе: DP 3.10.1 закрыт в проверенном объёме; DP 3.10.2–3.10.4 остаются открытыми.
+- **DP 3.9.x UI/docs (этапы 3.9.1–3.9.5) — ✅ по реализованным изменениям:** единый вид OAuth Start URL/Redirect URI, HTTP-контракты, end-to-end Quick Start, устранение ссылок на приватный исходный код и путаницы localhost/HTTPS, публичный Go OAuth demo в `public/example/oauth/main.go`.
+- **DP 3.10 — 🚧** Security Audit в работе: DP 3.10.1, DP 3.10.2 и Compatibility Gate приняты в зафиксированном staging-объёме; DP 3.10.3 текущий, DP 3.10.4 ожидает компактной release-проверки.
 - **DP 3.10.1.1–3.10.1.6 — ✅** JWT/User Auth, Bot Token Lifecycle, Credentials Rotation, OAuth Code/State, PKCE/Redirect URI и OAuth Rate Limiting реализованы и проверены в рамках DP 3.10.1.
 - **DP 3.10.1.7 — ✅ STAGING VERIFIED:** Security Regression & OAuth E2E, Gateway lifecycle/backlog isolation, User Recovery & Session Security, Redis Outage Fail-Closed и Linux Go Race Detector. Финальный отчёт: `security-report-20261125T105918.114319400Z.json` — 110 PASS / 0 FAIL / 4 SKIP (четыре блока проверены отдельно).
-- **DP 3.10.2 — ⏳ следующий этап:** RBAC & IDOR Security Audit; DP 3.10.3 Browser & HTTP и DP 3.10.4 Runtime & Infrastructure/Dependencies ещё впереди.
+- **DP 3.10.2 — ✅ STAGING VERIFIED WITH KNOWN COVERAGE GAPS:** RBAC & IDOR Security Audit, .1–.8 закрыты в принятом объёме; 7D.1–7D.4 завершены, 8/8 E2E-наборов без FAIL, восемь групп SKIP и residual LiveKit JWT replay window зафиксированы в §9.6.
+- **Frontend ↔ Backend API Compatibility — ✅ / ⚠️ ACCEPTED ON STAGING WITH KNOWN COVERAGE GAPS:** C1–C8, включая r11 privacy; подтверждённые проверки и границы доказательства — §9.6.
+- **DP 3.10.3 — 🚧** User WebSocket, Browser & HTTP Security Audit; начинаем .1 Inventory, затем целевые fixes и приёмка. .6 Electron Security исключён из текущего scope.
+- **DP 3.10.4 — ⏳** Runtime & Infrastructure/Dependencies, только необходимый release gate.
 - **DP 3.11 — ⏳** сквозные E2E/regression и негативные сценарии после исправлений.
 - **DP 3.12 — ⏳** публичная сборка/хостинг/домен/HTTPS, продакшн-проверки и release decision.
 
-➡️ **Текущий этап: DP 3.10.2 — RBAC & IDOR Security Audit.** DP 3.10.1 завершён по локальному staging; production rollout накопленных security fixes и контрольная проверка на VPS не подтверждены. Полный security gate и публичная сборка ещё впереди (см. §9.6).
+➡️ **Текущий этап: DP 3.10.3 — User WebSocket, Browser & HTTP Security Audit.** Compatibility Gate принят; production rollout и следующие release gates ещё впереди (см. §9.6).
 
 ### 0.1 Оценка готовности к первому публичному запуску
 
-Статус на 2026-11-25 (инженерная/продуктовая оценка, не KPI). Исторические backend-проверки 2026-11-18—19 дополнены локальным OAuth/UX QA и Security Regression DP 3.10.1 от 2026-11-25. Числовые проценты общей готовности не используются; 12/12 относится только к контрольным блокам DP 3.10.1.7.
+Статус на 2026-12-09 (инженерная/продуктовая оценка, не KPI). К историческим P4.0, DP 3.10.1 и DP 3.10.2 добавлены принятые C1–C8 и r11 privacy. Числовые проценты общей готовности не используются; результаты отдельных прогонов не суммируются как уникальные тесты и не доказывают отсутствие всех уязвимостей.
 
 | Область | Статус | Комментарий |
 |---|---|---|
@@ -118,9 +121,9 @@
 | REST / Gateway contracts | ✅ Реализовано | OpenAPI/AsyncAPI и typed events; Developer Onboarding/Quick Start переработаны, но их UX на публичном домене ещё не проверен |
 | Media duration/recovery | ✅ Проверено в ограниченных сценариях | E2E duration/daily revoke, stuck `revoking`, restart, LiveKit failure mock, concurrent CAS, usage stability |
 | Operations / recovery | ⚠️ Есть отложенные проверки | backup/restore и readiness пройдены; Redis OAuth fail-closed и восстановление проверены на staging; PostgreSQL/LiveKit outage, runtime-wide Redis failure, реальный rollback и длительный soak ещё не проверены |
-| Security | ⚠️ DP 3.10.1 STAGING VERIFIED | 110 PASS / 0 FAIL / 4 SKIP (проверены отдельно); JWT, OAuth/PKCE, token lifecycle, Gateway, user sessions и OAuth rate limiter проверены в описанных сценариях. RBAC/IDOR, browser/HTTP, runtime/dependencies и production deployment ещё впереди; известные infra/secret риски открыты |
-| Developer Portal UX / onboarding | ✅ Основная итерация завершена, финальный UX smoke впереди | OAuth settings UI, публичный каталог/README, Quick Start, примеры HTTP/Gateway/Webhook и скачиваемый Go OAuth demo; локальная проверка 84/84 тестов, без подтверждения широкого пользовательского тестирования |
-| Публичная публикация Dev Portal | ❌ Не подтверждена | production build/typecheck на актуальной интеграции, размещение и проверка HTTPS/домен/CORS/SPA, final UX/E2E и security sign-off ещё впереди |
+| Security | ⚠️ Staging verified / audit продолжается | DP 3.10.1–3.10.2 и C1–C8 приняты в описанном объёме. LiveKit replay window, SKIP, User WS privacy/authorization, browser/HTTP, infrastructure и production rollout остаются предметом release review |
+| Developer Portal UX / onboarding | ✅ Локальная приёмка | C1–C7: HTTP/auth, public catalog/consent, runtime/replay, docs/examples; 171/171 regression, typecheck/lint/build приняты. UX на публичном домене ещё не проверен |
+| Публичная публикация Dev Portal | ❌ Не подтверждена | Staging compatibility принят; актуальная финальная production-сборка, SCA, HTTPS/домен/CORS/SPA, rollout/smoke и GO / NO-GO впереди |
 
 **Принятое решение по выпуску:** сохраняем принцип одной рабочей backend-сборки на VPS без обязательных формальных RC1/Git/Docker-тегов. Публичный выпуск — готовый Dev Portal; при этом проверенные security fixes должны быть развёрнуты контролируемо, с backup, совместимыми миграциями, rollback plan и post-deploy проверками. Staging PASS не равен production deployment.
 
@@ -422,7 +425,7 @@
 - отслеживание отзыва invite-ссылок
 - поддержка invite tracker / audit / moderation bot сценариев
 
-➡️ **Текущий этап: DP 3.10.2 RBAC & IDOR; DP 3.10.1 и его E2E завершены на staging.** Evidence и план дальнейшего запуска — §9.6; исторические P4.0.8/P4.0.10 сохраняются.
+➡️ **Текущий этап: DP 3.10.3 — User WebSocket, Browser & HTTP Security Audit.** DP 3.10.1–3.10.2 и Compatibility Gate приняты в проверенном staging-объёме; evidence — §9.6.
 
 
 ---
@@ -461,13 +464,13 @@
 | Webhook URL | ✅ | настройка на installation |
 | Command Base URL | ✅ | настройка на installation |
 | Transport select webhook/ws | ✅ | настройка на installation |
-| Deliveries / attempts UI | ✅ | просмотр доставок и попыток |
+| Deliveries / attempts UI | ✅ staging compatibility | C5: текущий owner DTO, пустой `response_body_excerpt`, replay/attempts и состояния загрузки/отказа согласованы; исторический raw body не отображается |
 | Gateway status UI | ✅ | реализовано |
 | Runtime Protection UI | ✅ | лимиты, burst, violations, auto-block |
 | Event Replay UI | ✅ | просмотр сохранённых Gateway events по installation |
 | README бота и публичная карточка | ✅ | Markdown до 64 КБ, sanitization, редактор, описание в каталоге |
 | Developer Quick Start | ✅ | объяснение OAuth с едиными HTTPS-примерами, HTTP-контрактами, installation/server/room, REST и событиями |
-| Публичный OAuth Go demo | ✅ в исходниках | `public/examples/oauth-demo/main.go`, запуск внешним разработчиком без доступа к приватному репозиторию; доступность через публичный домен ещё проверить |
+| Публичный OAuth Go demo | ✅ в исходниках | `public/example/oauth/main.go`, запуск внешним разработчиком без доступа к приватному репозиторию; доступность через публичный домен ещё проверить |
 | Event subscriptions search UI | ✅ | поиск событий подписки в Dev Portal |
 | Interaction inspector | ❌ | planned |
 | Версии / релизы | ❌ | нет |
@@ -494,7 +497,7 @@
 | `BotAuthMiddleware` | ✅ | проверка типов токенов и effective scopes; Gateway session token не является Bot Access Token |
 | Installation context | ✅ | installation/bot/server scopes доступны |
 | Snapshot scopes | ✅ | granted scopes                          |
-| Granted permissions | ✅ | базовая проверка                        |
+| Granted permissions | ✅ staging | effective scopes, installation grant ceiling, актуальные RBAC/room permissions и deny проверены в DP 3.10.2 |
 | `GET /bot/me` | ✅ | проверено                               |
 | `GET /bot/servers/:serverID` | ✅ | проверено                               |
 | `GET /bot/servers/:serverID/rooms` | ✅ | проверено                               |
@@ -550,7 +553,7 @@
 
 | Поле | Назначение | Статус |
 |------|------------|--------|
-| RuntimeEnabled | включает/выключает доставку событий | ✅ |
+| RuntimeEnabled | включает/выключает runtime; в том числе Media Admission | ✅ |
 | EventDelivery | transport `webhook` / `websocket` | ✅ |
 | WebhookURL | endpoint для webhook | ✅ |
 | CommandBaseURL | endpoint для slash commands | ✅ |
@@ -559,8 +562,8 @@
 
 Правила:
 
-- `RuntimeEnabled = false` → события не доставляются
-- `RuntimeEnabled = true` → используется выбранный transport
+- `RuntimeEnabled = false` → события не доставляются; создание Media Session запрещено (HTTP 403 в staging E2E)
+- `RuntimeEnabled = true` → используется выбранный transport; для Media Admission дополнительно обязательны текущая authorization generation, scopes/grants, effective room permissions и policy
 - `EventDelivery = webhook` → HTTP POST
 - `EventDelivery = websocket` → Gateway delivery
 - одновременно активен только один transport
@@ -652,7 +655,7 @@
     - statuses: pending / processing / retry / success / failed
 - `BotEventDeliveryAttempt`
     - история попыток доставки
-    - response status / error / duration / body excerpt
+    - response status / error / duration; исторический body excerpt может существовать в БД, но owner attempts API возвращает `response_body_excerpt: ""` (DP 3.10.2)
 
 ### P2.2 interaction models
 
@@ -709,7 +712,8 @@
     - `session_id` публичный bot-facing идентификатор формата `bms_*`
     - `installation_id`, `server_id`, `room_id`, `bot_id` фиксируют boundary
     - `livekit_room` и `participant_identity` связывают EchoTalk session с LiveKit participant
-    - statuses: `pending`, `active`, `ended`, `revoked`, `failed`
+    - internal statuses: `pending`, `active`, `revoking`, `ended`, `revoked`, `failed`; публичное отображение переходного статуса — сверить с DTO (`terminating`), не подменять внутренней моделью
+    - authorization generation и доверенная LiveKit incarnation binding используются для fencing; исторические terminal sessions без binding не активируются автоматически
     - terminal reasons включают `bot_disconnect`, `participant_left`, `expired`, `moderator_kick`, `policy_speak_blocked`, `media_source_mismatch`, `token_generation_failed`
     - capabilities snapshot: subscribe/publish audio/video
     - `expires_at`, `started_at`, `ended_at` используются для lifecycle control и диагностики
@@ -780,6 +784,15 @@ POST /oauth/token/refresh
 // Installation revoke
 DELETE /servers/:serverID/bots/:installation_id
 ```
+
+### User Profile Privacy API (C8-r11)
+
+```text
+GET /profile/privacy  — global.profile.view
+PUT /profile/privacy  — global.profile.view + global.profile.edit
+```
+
+Собственные настройки, patch только изменённых visibility fields; ответ `{ "data": { ... } }`. `docs/openapi/profile-privacy.yaml` — отдельный user API contract. Не смешивать с Bot API.
 
 ### User interactions API
 
@@ -979,14 +992,14 @@ Scopes определяют доступ бота к Runtime API, Resource API �
 - invite/audit resource endpoints используют отдельные read-only scopes
 - resource read operations логируются в audit как `bot.resource.*`
 - edit/delete messages разрешены только для own bot messages по `bot_installation_id`
-- Voice / Media API проверяет installation/server/room boundary и capabilities через `validateVoiceScopes`
+- Voice / Media API проверяет installation/server/room boundary, текущую authorization generation, RuntimeEnabled, intent/scopes/grants, effective room permissions и policy; capabilities определяет backend, create request — intent-only (DP 3.10.2)
 - Voice room bot policy проверяется при создании/поддержании media session
 - Active policy changes применяются к уже активным bot media sessions
 - Voice track control не доверяет client `room_name`, проверяет room_id, LiveKit participant и track ownership
 
 ### Ограничения
 
-- нет event-driven permissions refresh
+- полный универсальный event-driven permissions refresh не подтверждён; проверенные downgrade/revoke transitions немедленно ограничивают runtime authorization и инвалидируют старые generations (DP 3.10.2)
 - нет distributed/global quotas
 - нет advanced anomaly detection
 - rich presence `current_activities` зарезервирован в API, но источник Activity пока не используется
@@ -1285,7 +1298,7 @@ Scopes определяют доступ бота к Runtime API, Resource API �
 | Voice diagnostics authorization/boundary | ✅ | server/room diagnostics ограничены administrative permission и server boundary |
 | Voice diagnostics audit sanitization | ✅ | internal `_ctx` удаляется из public diagnostics DTO; raw LiveKit errors/secrets не выдаются |
 
-| Frontend LiveKit logs | ⚠️ | полный participant object содержит временный access token в `ws.url`; production logs нужно санитизировать |
+| Frontend LiveKit logs | ⚠️ Требуется финальная проверка | В C8 убраны обнаруженные опасные raw logs; проверить оставшиеся SDK/debug paths и URL с JWT в DP 3.10.3, не заявлять полного покрытия |
 | Outbound Webhook/Command SSRF protection | ✅ | P4.0.2: HTTPS-only, DNS/IP validation, private/loopback/link-local/CGNAT/reserved block, redirects disabled, safe dial + timeouts/size caps |
 | Invite event scope symmetry | ✅ | P4.0.3: invite events требуют `server.invites.view` |
 | Moderation/event data minimization | ✅ | P4.0.3: public event payloads приведены к scope symmetry / data-minimization policy |
@@ -1293,7 +1306,7 @@ Scopes определяют доступ бота к Runtime API, Resource API �
 | Frontend/token log sanitization | ✅ | P4.0.4: centralized security log redaction/fingerprinting; token/Authorization/Cookie/URL/body sanitization applied to critical runtime paths |
 | Dependency/SCA gate | ✅ | P4.0.5: govulncheck reachable=0, frontend audit clean, Trivy source/image vulnerability scan clean for release gate; backend root runtime documented as temporary TLS-key exception |
 | Effective scope downgrade | ✅ | P4.0.6: runtime использует effective scopes из `BotAuthMiddleware`; старый token не может получить scope вне token snapshot и немедленно теряет отозванный scope |
-| Cross-installation / cross-server IDOR regression | ✅ | P4.0.6: resource/event/interaction/media boundaries проверены; batch permission check использует единый access validator; media session Get/List/Refresh/Disconnect изолированы по `installation_id`; расширенная ревизия DP 3.10.2 впереди |
+| Cross-installation / cross-server IDOR regression | ✅ staging | P4.0.6 + DP 3.10.2: owner/nested delivery, role hierarchy, room/resource/event/interaction/media boundaries; проверенный объём и ограничения в §9.6 |
 | User JWT validation | ✅ | DP 3.10.1.1: HS256, signing key из окружения, expiry/issuer/session validation; tampered/alg none, token-type confusion, ordinary user admin denial проверены |
 | OAuth code / state / PKCE | ✅ | digest, TTL, atomic consume, обязательный S256, exact redirect, ограниченный HTTP loopback; DP 3.10.1 staging |
 | Credential rotation / token lifecycle | ✅ | atomic rotation/revoke, no secret metadata, pending code invalidation, one active installation, old token denial after reinstall |
@@ -1301,7 +1314,18 @@ Scopes определяют доступ бота к Runtime API, Resource API �
 | Gateway authorization generation | ✅ | single-use session tokens, current connection fence, epoch-bound delivery/replay/read; live E2E PASS, room-level RBAC отдельно |
 | User recovery & session revocation | ✅ | recovery TTL/attempt limit/one-time, atomic login/revoke, exact-session kick, Refresh WS continuity, concurrent Login/Reset, Logout E2E PASS |
 | Backend race detector | ✅ | Linux CGO `go test -race`: пять тестируемых пакетов PASS; `auth` без test files; не доказывает отсутствие гонок за пределами покрытия |
-| Production deployment DP 3.10.1 | ⚠️ | полное развёртывание последнего staging-набора и post-deploy smoke не подтверждены |
+| Production deployment DP 3.10.1–3.10.2 | ⚠️ | полное развёртывание последнего staging-набора и post-deploy smoke не подтверждены |
+| Effective authorization / epoch fencing | ✅ staging | downgrade, re-add и reinstallation; строгое увеличение epoch без предположения `+1`, старые права/leases/backlog не восстанавливаются |
+| Role hierarchy / delegation ceiling / room overrides | ✅ staging | cross-server isolation, membership revoke, explicit deny, user/admin split, rejected writes unchanged |
+| Message / Interaction isolation | ✅ staging | content redaction, own-message mutations, room/reply boundary, recipient-only ephemeral, modal source/one-time/replay checks |
+| Event dispatch authorization | ✅ staging | current scopes/RBAC/epoch на tested live Gateway/REST и pending/retry Webhook paths; публичный HTTPS callback не прогонялся в последней серии |
+| Historical Webhook attempts data minimization | ✅ staging / C5 | owner API подавляет произвольный response body; Dev Portal согласован с этим контрактом |
+| Media admission / generation / revocation | ✅ staging | intent-only; backend capabilities, RuntimeEnabled, room.view и voice permissions, removal of old participants, new stats-only session/refresh |
+| Media consistent usage / idempotent recovery / reconciliation | ✅ integration + audit | 7D.1–7D.4; atomic accounting, orphan quarantine, legacy audit READ ONLY; см. §9.6 |
+| Previously issued LiveKit JWT replay | ⚠️ residual risk | кратковременное подключение возможно до server-side removal; не заявлять мгновенную невозможность admission или отсутствия media exposure в окне |
+| Latest frontend contract / browser security | ✅ / 🚧 | C1–C8 приняты; полный User WS и Browser/HTTP audit — DP 3.10.3 |
+| User WS server subscription / ordering | ✅ staging | C8-r9/r10: member + server.view, room visibility/DM boundary, sync.Once processor; targeted E2E принят, throughput и остальные handlers ещё не полностью проверены |
+| Profile privacy editor | ✅ восстановлен / ⚠️ enforcement review | C8-r11: GET/PUT собственных настроек, partial visibility update, исключения сохраняются; полное применение приватности на WS/REST поверхностях проверяется в DP 3.10.3 |
 
 ---
 
@@ -1319,7 +1343,7 @@ Scopes определяют доступ бота к Runtime API, Resource API �
 | **P1 / Medium** | Event contract evolution | post-release backlog | текущий v1 contract фиксируется для релиза; formal deprecation machinery — P4.1 |
 | **P1 / Medium** | Supply-chain vulnerabilities | ✅ текущий release gate закрыт в P4.0.5 | автоматизацию постоянного SCA/CI можно расширять post-release |
 
-**Уже закрытая утечка:** message content больше не должен обходить `message.content.view` через Webhook/Gateway: event payload redaction выполняется per-installation до persistence и replay. DP 3.10.1.7 дополнительно проверяет current generation и scope filtering для Gateway backlog/read paths. Это не заменяет ревизию комнатного RBAC и Webhook в DP 3.10.2/3.10.4.
+**Уже закрытая утечка:** message content больше не должен обходить `message.content.view` через Webhook/Gateway: event payload redaction выполняется per-installation до persistence и replay. DP 3.10.1.7 дополнительно проверяет current generation и scope filtering для Gateway backlog/read paths. DP 3.10.2 дополнил проверки room-level RBAC, Gateway/REST и pending/retry Webhook authorization; реальный публичный HTTPS callback, отдельные in-flight/infra сценарии остаются открытыми.
 
 Дополнение release risk matrix после DP 3.10.1:
 
@@ -1330,7 +1354,9 @@ Scopes определяют доступ бота к Runtime API, Resource API �
 | Gateway session replay, stale connection, stale backlog | ✅ staging regression | проверить schema/epoch и взаимодействие с Interaction Runtime до релиза |
 | User session races / password recovery / stale WS | ✅ staging regression | post-deploy проверка Login/Refresh/Logout без затрагивания чужих сессий |
 | Redis OAuth limiter fail-open | ✅ staging outage | отдельно проверить прочие runtime/dependency fault paths |
-| Room-level RBAC, privilege escalation, cross-tenant access | 🚧 DP 3.10.2 | расширенная отрицательная матрица прав |
+| Room-level RBAC, privilege escalation, cross-tenant access | ✅ DP 3.10.2 staging | расширенная отрицательная матрица пройдена в проверенном объёме; оставшиеся live/in-flight сценарии и production smoke не закрыты |
+| Previously issued LiveKit JWT replay window | ⚠️ residual / release review | removal доказан, отсутствие первоначального подключения и передачи медиа в окне не доказано; оценить перед GO / NO-GO |
+| Frontend/API contract drift | ✅ Compatibility Gate принят | C1–C8 и r11; ранее выявленные блокеры устранены в принятом объёме, актуальный финальный quality gate — по затронутым компонентам перед релизом |
 | Browser/HTTP, secrets, supply chain, infrastructure | 🚧 DP 3.10.3–3.10.4 | актуальный audit и решение по release blockers |
 
 ---
@@ -1445,7 +1471,7 @@ Scopes определяют доступ бота к Runtime API, Resource API �
 
 ### 9.1 Принцип релиза (решение 2026-11-19)
 
-**Backend (решение 2026-11-19):** одна рабочая сборка Go на VPS; не вводим обязательный Git-tag, Docker release-tag, RC1-процедуру и повторное развёртывание ради формальности. Для rollback сохранён отдельный Docker image прежней сборки, но реальный откат пока не тестировался. Дополнение 2026-11-25: накопленные DP 3.10.1 security fixes требуют контролируемого обновления VPS; полное применение последнего staging-набора ещё не подтверждено.
+**Backend (решение 2026-11-19):** одна рабочая сборка Go на VPS; не вводим обязательный Git-tag, Docker release-tag, RC1-процедуру и повторное развёртывание ради формальности. Для rollback сохранён отдельный Docker image прежней сборки, но реальный откат пока не тестировался. Дополнение 2026-12-09: накопленные DP 3.10.1–3.10.2, C1–C8/r11 и последующие release fixes требуют контролируемого обновления VPS; полное применение последнего staging-набора ещё не подтверждено.
 
 **Публичный релиз Bot Platform:** удобный для разработчика, собранный и размещённый на публичном хостинге **Dev Portal**, доступный по домену с HTTPS и понятным процессом регистрации/установки ботов. Не путать готовность backend с готовностью публичного developer experience.
 
@@ -1539,13 +1565,14 @@ Dev Portal: UX/onboarding audit → исправления интерфейса 
 
 ### 9.6 Следующие этапы Dev Portal — 3.10 → 3.11 → 3.12
 
-#### DP 3.10 — Security Audit 🚧 (текущий: 3.10.2)
+#### DP 3.10 — Security Audit 🚧 (текущий: DP 3.10.3)
 
 | Подэтап | Область проверки | Что считаем результатом |
 |---|---|---|
 | **3.10.1 OAuth & Tokens — ✅ STAGING VERIFIED** | JWT/user auth, token lifecycle, credentials, code/state digest/TTL, PKCE S256/exact redirect, OAuth limiter, Gateway lifecycle/backlog и user recovery | финальная регрессия 110 PASS / 0 FAIL / 4 SKIP; отдельные проверки выполнены; 12/12 блоков |
-| **3.10.2 RBAC & API — ⏳ следующий** | owner access, installation/server boundary, cross-installation IDOR, effective scopes, downgrade, resource/interaction/voice permissions | отрицательные тесты доступа и отсутствие расширения полномочий |
-| **3.10.3 Frontend & HTTP** | XSS/Markdown, браузерное хранение сессии, cookies/CSRF, CORS, CSP, security headers, unsafe redirects, ошибки и логирование | устранённые подтверждённые проблемы, production-safe headers |
+| **3.10.2 RBAC & IDOR — ✅ STAGING VERIFIED WITH KNOWN COVERAGE GAPS** | owner access, installation/server boundary, effective scopes, role/room permissions, message/resource/event/interaction/media authorization | 8/8 наборов без FAIL, 8 групп SKIP, известный LiveKit replay window; подробности ниже |
+| **Frontend ↔ Backend API Compatibility — ✅ / ⚠️ ACCEPTED** | Go ↔ Vue ↔ docs, user WS/LiveKit и privacy | C1–C8 (r11), принят на staging с известными пробелами; evidence ниже |
+| **3.10.3 User WebSocket, Browser & HTTP — 🚧** | все user WS events, authorization/privacy, DTO/lifecycle, session/Origin, XSS/Markdown, redirects, CORS/CSP/CSRF/headers | один каталог событий, точечные fixes, групповые regression + smoke, отсутствие открытых P0/P1; Electron отдельно |
 | **3.10.4 Runtime & Dependencies** | Webhook/Gateway/commands abuse controls, SSRF, payload/timeouts, audit/PII, Go SCA, `npm audit`, контейнерные настройки | актуальные отчёты и решение по release blockers |
 
 **Оставшиеся вопросы OAuth:** обязательный PKCE S256 и loopback policy реализованы и проверены в рамках DP 3.10.1. Проверить production-конфигурацию allowlist, unsafe Start URL/browser redirects, актуальные публичные docs/examples, browser session storage, поведение сторонних клиентов и ранее опубликованные секреты. Отдельно оценить refresh token family/reuse policy и восстановление при истечении refresh token, не считать их полностью покрытыми только по atomic rotation/replay regression. P4.0.1–P4.0.6 сохраняются как исторические проверки.
@@ -1602,7 +1629,7 @@ PASS=110 FAIL=0 SKIP=4
 - E2E с реальным `server.room.created`: доставка по WS, reconnect/resume, ACK с проверкой persisted status, REST list/detail/context/batch и owner event list; положительные и отрицательные проверки после изменения subscription и reinstall.
 - `TestGatewayEventSecurityRedaction`, `TestGatewayEventSecurityPolicy`, `TestGatewayEventSecurityPostgres` пройдены отдельно; дополнительная фильтрация message content и scopes на read paths.
 - Final runner: `Gateway real event delivery / ACK / Resume / REST`, `Gateway subscription epoch isolation`, `Gateway event delivery / backlog isolation`, `Gateway runtime config lifecycle`, `Gateway concurrent connect / revoke` — PASS. В последнем race-сценарии `upgrades=0, denied=3`: подтверждён отказ, а не закрытие успешно upgraded socket в этом конкретном запуске; отдельные live revoke/disconnect тесты PASS.
-- Ограничения: GW-006 (ошибки persistence/state) проверен частично; room-level effective RBAC — DP 3.10.2; `interaction.created` теперь подчиняется subscription/scopes policy, требуется повторный interaction E2E; multi-process Gateway, DB fault windows и in-flight delivery остаются вне полного доказательства.
+- Ограничения: GW-006 (ошибки persistence/state) проверен частично; room-level effective RBAC и повторный interaction E2E позднее проверены в DP 3.10.2 (см. соответствующий раздел); multi-process Gateway, DB fault windows и in-flight delivery остаются вне полного доказательства.
 
 ###### User Recovery & Session Security
 
@@ -1632,11 +1659,206 @@ PASS=110 FAIL=0 SKIP=4
 
 ###### Production checkpoint / оставшиеся ограничения
 
-**Статус DP 3.10.1: COMPLETED — STAGING VERIFIED.** Не равен GO на публичный запуск и не означает завершение всего DP 3.10. До rollout проверить свежий backup PostgreSQL и restore/rollback plan, schema changes (OAuth code/state digest, `code_challenge`, `gateway_epoch`, unique active installation), параметры signing/HMAC keys, proxy allowlist и production-пустой `BOT_OAUTH_LOOPBACK_BOT_IDS`. Старые pending codes без новых обязательных полей могут стать непригодными — начать новый authorize flow. `gateway_epoch` для installations default 1, historical events default 0: не backfill старые события в текущую generation; не запускать смешанные old/new Gateway-инстансы. Возврат старого Docker image сам по себе не откатывает схему и security policy. Backend, Dev Portal и публичный Go OAuth demo/документация должны быть совместимы по PKCE. После обновления — safe production smoke, проверка browser flow и controlled interaction regression; не проводить outage/fixture mutations на production без выделенного плана. Полный актуальный frontend build/typecheck/SCA и широкие RBAC/HTTP/runtime проверки остаются впереди.
+**Статус DP 3.10.1: COMPLETED — STAGING VERIFIED.** Не равен GO на публичный запуск и не означает завершение всего DP 3.10. До rollout проверить свежий backup PostgreSQL и restore/rollback plan, schema changes (OAuth code/state digest, `code_challenge`, `gateway_epoch`, unique active installation), параметры signing/HMAC keys, proxy allowlist и production-пустой `BOT_OAUTH_LOOPBACK_BOT_IDS`. Старые pending codes без новых обязательных полей могут стать непригодными — начать новый authorize flow. `gateway_epoch` для installations default 1, historical events default 0: не backfill старые события в текущую generation; не запускать смешанные old/new Gateway-инстансы. Возврат старого Docker image сам по себе не откатывает схему и security policy. Backend, Dev Portal и публичный Go OAuth demo/документация должны быть совместимы по PKCE. После обновления — safe production smoke, проверка browser flow и controlled interaction regression; не проводить outage/fixture mutations на production без выделенного плана. Широкая RBAC-регрессия позднее пройдена в DP 3.10.2. На момент данного checkpoint frontend compatibility и HTTP/runtime проверки оставались впереди; актуальные результаты C1–C8 и следующие gates приведены ниже. SCA и production rollout не подтверждены этим историческим прогоном.
+
+##### DP 3.10.2 — RBAC & IDOR Security Audit ✅ / ⚠️ (2026-12-04, STAGING VERIFIED WITH KNOWN COVERAGE GAPS)
+
+**Цель:** исключить обходы ownership, installation/server/room boundary, расширение прав после выдачи токена, доступ к старым событиям и media leases после изменения authorization, раскрытие приватных данных через REST, Gateway, Webhook и Interaction Runtime. Все выполненные наборы последней staging-регрессии завершились без FAIL. Это принятие согласованного объёма, а не доказательство отсутствия всех уязвимостей, не production sign-off и не завершение DP 3.10 целиком.
+
+| Подэтап | Проверенные направления и результаты | Статус |
+|---|---|---|
+| 3.10.2.1 — Dev Portal Ownership & IDOR | Два независимых разработчика; own/foreign App, Installation, credentials, command IDs, nested deliveries/attempts; denied mutations не меняют БД; soft-deleted app недоступен. Исторический response body подавлен | ✅ staging E2E |
+| 3.10.2.2 — Effective Scopes & Installation Boundary | Token snapshot ∩ текущие разрешения; downgrade grants/permissions/subscriptions; epoch fence, old access/session token и replay; re-add/refresh не восстанавливают отозванные grants, explicit reinstall с новым consent разрешён | ✅ staging E2E |
+| 3.10.2.3 — Role Management & Privilege Escalation | Global admin read/write split, user/bot role hierarchy, delegation ceiling, cross-server/member isolation, protected bulk assignments, expiry, stale OAuth code/member authority, revoke isolation | ✅ staging E2E |
+| 3.10.2.4 — Room Permissions & Overrides | Allow/deny, target isolation, hierarchy/ceiling, atomic combined policy, invalid writes unchanged, HTTP visibility, DM/WS isolation, trusted LiveKit room/identity, bot overrides и membership revoke | ✅ staging E2E |
+| 3.10.2.5 — Message & Resource API Authorization | Content/metadata scopes, room/reply boundary, own-message mutations, tombstones, recipient-only ephemeral, modal source/replay, old token downgrade/revoke | ✅ 24 PASS / 0 FAIL / 3 SKIP |
+| 3.10.2.6 — Gateway & Webhook Event Authorization | Live event filtering, current epoch, hidden-room deny, replay/REST/detail/context/batch/ACK, unaffected installation, rapid revoke/restore, old pending/retry Webhook rejection | ✅ 18 PASS / 0 FAIL / 1 SKIP |
+| 3.10.2.7 — Interaction & Voice/Media Authorization | Exact installation/recipient/source, modal lifecycle; intent-only admission, continuous authorization, media revocation, usage consistency/recovery, reconciliation и legacy audit (7A–7D) | ✅ integration + staging E2E, с residual replay window |
+| 3.10.2.8 — RBAC & IDOR Security Regression E2E | Полный согласованный набор: 8/8 suites без FAIL; 8 групп SKIP явно учтены | ✅ принято в проверенном объёме |
+
+###### 3.10.2.7 — Interaction & Voice/Media Authorization: 7A–7D
+
+| Блок | Результат | Статус |
+|---|---|---|
+| 7A — Expiration & Durable Recovery | Lifecycle terminal/revoking, durable retry/recovery, fencing и идемпотентность | ✅ закрыт в согласованном объёме |
+| 7B — Immediate Revocation & Continuous Authorization | Текущие scopes/grants/RBAC/policy/authorization generation, запрет старых leases и принудительное удаление участников | ✅ закрыт; не означает мгновенную блокировку любого старого LiveKit JWT |
+| 7C — Runtime Limits & Atomic Reservations | Согласованные pre/post-checks и reservations для media runtime limits | ✅ закрыт в согласованном объёме |
+| 7D.1 — Consistent Media Usage Snapshot | Единый согласованный PostgreSQL snapshot: finalized + active + unfinalized closed usage, без смешивания состояний разных чтений | ✅ ранее подтверждённый PASS |
+| 7D.2 — Idempotent Usage Recovery | Атомарные daily counters и `usage_accumulated_at`, восстановление неучтённых closed tracks; rollback/retry при ошибке daily upsert | ✅ `TestMediaUsageRecoveryPostgres` PASS |
+| 7D.3 — LiveKit State Reconciliation & Orphan Cleanup | Missing join/publication/unpublish, replacement, stale observations, transport errors, expired leases, lost publication capacity, invalid source, orphan quarantine; recovery без необоснованного начисления | ✅ 9 сценариев × enforcement true/false PASS |
+| 7D.4 — Legacy Data Audit & Retention Policy | 37 checks, self-test, READ ONLY audit, классификация S03/S06; без backfill/удаления | ✅ PASS, известные legacy записи сохранены |
+
+Дополнительный integration evidence от 2026-12-04: `go test ./services/botplatform ./services ./services/livekit -count=1` — два пакета PASS, `services/livekit` без тестовых файлов. `TestEventAuthorizationPostgres/.../media_reconciliation` — PASS в обоих режимах enforcement; `TestMediaUsageRecoveryPostgres` и `TestMediaRevokeRecoveryPostgres` — PASS. Искусственное нарушение `usage_test_failure` (SQLSTATE 23514) в rollback/retry fixture ожидаемо и не является ошибкой всего прогона. Recovery протестирован для expiration, replacement, pending absent, stale claim/scope downgrade, source violation, moderator kick, room policy connect/listen/speak block. Не утверждается полный multi-instance/infra chaos proof.
+
+###### 7D.4 — Legacy Media Audit и политика хранения
+
+Новые инструменты в `tools/staging/`: `legacy-media-audit.ps1`, `legacy-media-audit.sql`, `legacy-media-audit-self-test.sql`, `README.legacy-media-audit.md`. Self-test на временных таблицах завершился `MEDIA_LEGACY_AUDIT_SELF_TEST_PASSED`; staging audit использует READ ONLY REPEATABLE READ и заканчивается `ROLLBACK` / `MEDIA_LEGACY_AUDIT_COMPLETED_READ_ONLY`. Проверки не изменяют начисления и исторические записи. Снимок staging на момент прогона, не аудит production DB.
+
+| Категория | Проверок | Результат |
+|---|---:|---|
+| Sessions | 11 | S03 и S06: affected=3 каждая; остальные 0 |
+| Tracks | 10 | Все affected=0 |
+| Usage Accounting | 6 | Все affected=0 |
+| Daily Usage / Ledger | 7 | Все affected=0 |
+| Retention | 3 | Все affected=0 |
+| Итого | 37 | 35 с нулевым affected, 0 HIGH findings, 2 REVIEW checks с отклонениями |
+
+S03 и S06 относятся к одним и тем же трём записям, а не к шести разным сессиям:
+
+| ID (локальный staging) | Status | End reason | Owner binding | Room binding | Generation / SID | Tracks |
+|---|---|---|---|---|---|---:|
+| 1 | revoked | scope_downgrade | installation/bot/server совпадают | room 13 отсутствует | epoch=0, actor_generation=0; SID отсутствуют | 0 |
+| 2 | revoked | scope_downgrade | совпадают | room 13 отсутствует | аналогично | 0 |
+| 3 | ended | bot_disconnect | совпадают | room 13 отсутствует | аналогично | 0 |
+
+Сессии созданы и завершены 2026-11-26. Все terminal, без связанных треков, нет наблюдаемых расхождений daily ledger. Классифицированы как Known Legacy Data; точная причина отсутствия комнаты запросом не установлена. Не выполнять backfill generations/SID, не удалять записи, не подавлять S03/S06 в аудите.
+
+| Данные | Принятая политика на текущем этапе |
+|---|---|
+| Active/open sessions и tracks | Не удалять |
+| Terminal sessions / closed tracks | Сохранять; 90 дней — порог инвентаризации, не TTL удаления |
+| Daily usage | Сохранять; 365 дней — порог инвентаризации, не TTL удаления |
+| Orphan / unbound tracks | Сохранять для аудита; не начислять usage без доверенного основания |
+| Unfinalized usage | Только через штатный проверенный recovery; никаких принудительных исторических пересчётов в audit |
+| LiveKit webhook dedup | Существующая политика без изменений |
+
+Автоматический purge, физическое удаление, изменение сроков хранения и production remediation не внедрялись. Любое будущее удаление требует отдельного решения по сохранению агрегатов, зависимостям, backup и проверке на staging. Перед production rollout выполнить отдельный read-only аудит фактических legacy данных, не переносить staging IDs в production policy.
+
+###### 3.10.2.8 — Final Security Regression E2E: evidence
+
+| Набор | Команда из корня EchoTalkServer | Последний подтверждённый результат |
+|---|---|---|
+| Dev Ownership | `dev-ownership-e2e.ps1` | PASS, 21.76s |
+| Effective Scopes | `effective-scopes-e2e.ps1` | PASS, 114.42s |
+| Role Management | `role-management-security-e2e.ps1` | PASS, 72.08s |
+| Room Permissions | `room-permissions-security-e2e.ps1` | PASS, 30.36s |
+| Message Security | `message-security-e2e.ps1` | 24 PASS / 0 FAIL / 3 SKIP |
+| Event Security | `event-security-e2e.ps1` | 18 PASS / 0 FAIL / 1 SKIP |
+| LiveKit Scope Revocation | `livekit-scope-e2e.ps1` | PASS, 70.97s |
+| Общий Security Runner | `staging.ps1 -Action Test` | 110 PASS / 0 FAIL / 4 SKIP |
+
+Все скрипты расположены в `tools/staging/`. 8/8 означает восемь выполненных наборов без FAIL, а не 100% покрытия сценариев; счётчики отдельных runners могут пересекаться, не суммировать как количество уникальных тестов. Результаты собраны из нескольких успешных прогонов 2026-12-04, а не из одного атомарного запуска всех скриптов.
+
+**Evidence из присланных терминальных логов:**
+
+- `security-report-20261204T052341.038256800Z.json` — Message Security 24/0/3;
+- `security-report-20261204T052426.029974200Z.json` — Event Security 18/0/1;
+- `security-report-20261204T055013.753864400Z.json` — общий Security Runner 110/0/4;
+- логи `TestDevOwnershipE2EStaging`, `TestEffectiveScopesE2EStaging`, `TestRoleManagementSecurityE2EStaging`, `TestRoomPermissionsSecurityE2EStaging`, `TestLiveKitScopeRevocationE2EStaging`, legacy audit и SQL review.
+
+JSON-файлы отчётов отдельно не приложены; имена и totals подтверждены выводом терминала, содержимое JSON и Git SHA не проверялись.
+
+**Исправления регрессионных тестов (не ослабление production security):**
+
+- `controllers/dev_ownership_e2e_test.go`: owner attempts проверяют обязательное пустое `response_body_excerpt` на непустой исторической DB fixture; сохранены identity/order/metadata/ownership checks.
+- `controllers/scope_downgrade_e2e_test.go`: проверка строго монотонного epoch вместо `before+1`; фактический downgrade `7 → 11`. Scope/grant/permission/subscription checks разделены, unaffected installation проверена.
+- `controllers/livekit_scope_revocation_e2e_test.go`: intent-only create; старые client capability fields должны отклоняться. Fixture запрашивает `room.view` и необходимые voice scopes и активирует runtime через owner API; выключенный runtime возвращает 403 без сохранения lease. Runtime activation дала epoch `5 → 7`, downgrade `7 → 11`; предыдущие `listen`, pending и `stats_only` leases не восстанавливаются. Новый разрешённый `stats_only` create/refresh работает; реальные SDK connections и signed callbacks PASS.
+
+**Ограничение LiveKit:** лог содержит `old JWT replay observed; checking server-side removal`, затем `PARTICIPANT_REMOVED`. Следовательно, E2E доказывает removal старого participant и отсутствие resurrection session в проверенных сценариях, но не запрет первоначального кратковременного подключения с ранее выданным JWT. Не доказано отсутствие передачи/получения media в этом окне, не измерена worst-case длительность. До release sign-off оценить остаточный риск, TTL и варианты сокращения окна; не считать это автоматическим GO.
+
+###### Known Test Coverage Gaps — восемь групп SKIP
+
+| Набор | SKIP | Статус / следующий контроль |
+|---|---|---|
+| Message | Real external slash command response | Контролируемый public HTTPS endpoint; DB re-admission не заменяет live callback. DP 3.10.4 / 3.11 |
+| Message | Real Telegram import / MinIO image upload | Отдельная integration/storage configuration; решить применимость к release scope и проверить используемые paths |
+| Message | Live DM / hidden-room Gateway replay / concurrent revocation | Дополнительные targeted live сценарии; предыдущие DB/room проверки не заменяют их. DP 3.11 |
+| Event | Real public HTTPS callback and retry | Controlled HTTPS receiver; local worker denial/mock transport и исторический retry не заменяют свежий реальный прогон. DP 3.10.4 / 3.11 |
+| Общий runner | Browser Dev Portal / actual callback | Исторически отдельно PASS в DP 3.10.1; на текущей связке повторить в Compatibility Gate / DP 3.11 |
+| Общий runner | PostgreSQL digest / TTL / rollback | Исторически отдельно PASS в DP 3.10.1; последняя серия не перепроверяет весь блок. Повторить затронутые сценарии перед sign-off |
+| Общий runner | Redis fail-closed / atomic quota | Исторически отдельно PASS для OAuth в DP 3.10.1; актуальная outage/runtime проверка — DP 3.10.4 |
+| Общий runner | User recovery / session revocation | Исторически отдельно PASS в DP 3.10.1; не считать новым PASS 2026-12-04; повторить по влиянию изменений / DP 3.11 |
+
+SKIP объяснены, не скрыты и не прибавлены к PASS. Сохраняются также multi-process/in-flight/fault/soak ограничения, production legacy audit и rollout. Это tracked backlog/risks с обязательной оценкой перед GO / NO-GO, а не безусловное разрешение отложить release-blocking дефекты.
+
+###### Воспроизведение
+
+```powershell
+# Из корня EchoTalkServer, только на выделенном локальном staging
+.\tools\staging\staging.ps1 -Action Up
+.\tools\staging\legacy-media-audit.ps1 -SelfTest
+.\tools\staging\legacy-media-audit.ps1
+.\tools\staging\dev-ownership-e2e.ps1
+.\tools\staging\effective-scopes-e2e.ps1
+.\tools\staging\role-management-security-e2e.ps1
+.\tools\staging\room-permissions-security-e2e.ps1
+.\tools\staging\message-security-e2e.ps1
+.\tools\staging\event-security-e2e.ps1
+.\tools\staging\livekit-scope-e2e.ps1
+.\tools\staging\staging.ps1 -Action Test
+```
+
+Opt-in PostgreSQL tests — по staging README с локальными env flags, без публикации секретов. Не запускать destructive fixtures/outage на VPS. Зафиксировать проверенную backend revision и применённые E2E fixes обычным Git commit (факт коммита ещё не подтверждён). Для новой проверки не требуется формальный release-tag.
+
+##### Frontend ↔ Backend API Compatibility — ✅ / ⚠️ ACCEPTED ON STAGING WITH KNOWN COVERAGE GAPS (2026-12-09)
+
+**Решение:** C1–C8 приняты по проведённым проверкам и подтверждению владельца. COMP-016 закрыт в принятом compatibility-объёме; повторно открывать C8 только при новом воспроизводимом регрессионном дефекте. C2 typecheck debt устранён в C8. Редактор приватности, временно отключённый в r4, восстановлен в r11 по прямому требованию владельца. Не считать этот gate полной проверкой User WebSocket, Browser/HTTP или production security.
+
+| Этап | Результат | Статус |
+|---|---|---|
+| C1 — Baseline & API Inventory | Матрица маршрутов, DTO/consumers и COMP findings. Статическое сопоставление Dev Portal 38/38, main client 111/120, OpenAPI 84/84; оставшиеся неоднозначные/legacy paths классифицируются отдельно | ✅ STATIC / ACCEPTED |
+| C2 — HTTP / Auth / Error Contract | Единый API config, session storage/refresh/logout/2FA, нормализация HTTP ошибок, stale-response fences, user WS lifecycle, реальные browser auth E2E обоих клиентов | ✅ ACCEPTED |
+| C3 — Dev Portal / Catalog / OAuth | App activation/publication, credentials, CRUD/readback, consent/PKCE, install/reinstall/revoke, ownership | ✅ ACCEPTED |
+| C4 — RBAC / Scopes / Admin UI | Effective scopes vs grants, ACL cache and revocation, roles/overrides, denied-state guards | ✅ ACCEPTED |
+| C5 — Gateway / Webhook / Runtime Protection UI | DTO, replay cursor, scope/selection fencing, subscription and limits readback, sanitized delivery attempts | ✅ ACCEPTED |
+| C6 — Messages / Interactions / Voice | Context fencing, history/tombstones, modal/ephemeral isolation, actual media join, track/source moderation, diagnostics | ✅ ACCEPTED |
+| C7 — Documentation & Contract Stabilization | Canonical OpenAPI/AsyncAPI and portal copies, Go OAuth demo, Quick Start, PKCE/intent contract; 84 REST operations retained | ✅ ACCEPTED |
+| C8 — Regression & Sign-off | Type/lint fixes, full staging runner, auth browser E2E, manual UI remediation, `join_server` hardening, WS queue ordering, privacy restoration | ✅ / ⚠️ ACCEPTED (r11) |
+
+###### Evidence и границы приёмки
+
+| Проверка | Последнее известное подтверждение |
+|---|---|
+| Dev Portal | 171/171 tests; typecheck, ESLint/Oxlint и build приняты по подтверждению пользователя |
+| EchoTalkClient r9 | Пользователь: 0 TypeScript errors, 0 ESLint errors, 196/196 tests; локальная папка `/bot` не в Git/deploy, исключена из lint scope. Warnings не являются новой задачей |
+| C8-r11 privacy | Восстановленная копия: 199/199 Node tests; владелец применил оба патча, подтвердил go vet и успешные тесты, UI «с виду всё норм». Отдельные сырые логи, точный новый счётчик пользовательского запуска, свежий build/lint/typecheck и полный двухпользовательский privacy trace не приложены. Не выдавать их за отдельно измеренные PASS |
+| Full Security Runner (C8, 2026-12-08) | 110 PASS / 0 FAIL / 4 SKIP; `security-report-20261208T102217.121013000Z.json` |
+| Dev Portal / Main Client Auth Browser E2E | PASS 11.05s / 91.30s, реальные staging HTTP/WS/auth; не полный UI функциональный E2E |
+| Message Security E2E | 24 PASS / 0 FAIL / 3 SKIP; `security-report-20261208T104116.167105400Z.json`; r9: `security-report-20261208T121315.237063200Z.json` 24/0/3 |
+| LiveKit Scope Revocation | PASS 70.56s, реальный SDK/signed callbacks, удаление старых участников; residual old-JWT replay window не закрыт |
+| C8-r7 Manual UI Smoke | Обычная UI-учётка, ранее проблемные сервер/комната/первое сообщение/фон/друзья/DM/профиль и LiveKit приняты пользователем. MinIO upload не проверен |
+| C8-r9/r10 Backend | r9 Docker build и проверки `server.view` PASS, но snapshot participant FAIL; r10 ordering fix, пользователь подтвердил успешный повтор целевых staging suites. Сырые r10 логи не приложены |
+
+Счётчики относятся к конкретным сериям, не складывать их в число уникальных тестов. Исходный аудит: `frontend-backend-compatibility-C1.md`; подробная история: `frontend-backend-compatibility-status-C8-r11-privacy.md` (состояние **до** последующего подтверждения r11). Настоящий README фиксирует итог принятия. Git SHA актуальных рабочих деревьев и post-deploy evidence ещё не подтверждены.
+
+**Ключевые изменения C8:** 907 исходных TS diagnostics устранены в продуктовом клиенте; strict mode и правила безопасности не отключались. Исправлены доступность системной консоли, unknown vs false RBAC state, `join_server` при создании/выборе сервера, сохранение фона без перезаписи participants/unreads, ложный `leave_room` при неудачном voice join. На Backend `join_server` требует реального membership + `server.view` (без legacy RBAC bypass), `room.view` при выдаче комнат/участников, отдельный DM boundary для 9999 (`global.dm.open` + membership диалога), повторную проверку получателей. r10 гарантирует один consumer общей WS-очереди через `sync.Once`; это исправление конкретного ordering defect, не доказательство отсутствия всех гонок и не масштабируемая per-connection queue архитектура.
+
+**C8-r11 — восстановление приватности:** Profile → Конфиденциальность → Отображаемость профиля; 10 полей и 5 вариантов видимости, исключения deny > allow > visibility сохранены. `GET /profile/privacy` (`global.profile.view`), `PUT /profile/privacy` (`global.profile.view` + `global.profile.edit`), изменённые visibility fields only; actor из session, bounded input и whitelist, transaction/owner row lock, canonical readback, fail-closed при повреждённом JSON. Legacy `/update-profile` поддерживается. Документ `docs/openapi/profile-privacy.yaml`. Существующие правила не сбрасываются. Публичный профиль не начал раскрывать email; целостность применения приватности через REST/WS/ботов — предмет DP 3.10.3. Не отключать эту или другую существующую функцию ради typecheck или ускорения релиза.
+
+**Открытые границы (не блокируют сам переход к DP 3.10.3, но подлежат release review):** COMP-028 (user provider OAuth/2FA ticket/JWT URL), COMP-030 (Origin/token/logging), COMP-029 (optional legacy music/external paths — не выдумывать API), полный аудит User WS и privacy enforcement, MinIO/Telegram/public HTTPS callbacks, часть live DM/hidden-room replay/concurrent revoke, packaged Electron (отдельная задача), residual LiveKit JWT replay, throughput глобальной очереди и стоимость ACL queries, infra/load/soak. Сохранены восьмигрупповые SKIP из DP 3.10.2; четыре runner SKIP имеют отдельную историю покрытия. Нет новых требований повторить все старые прогоны только из-за смены этапа.
+
+##### DP 3.10.3 — User WebSocket, Browser & HTTP Security Audit 🚧 (утверждённый scope, 2026-12-09)
+
+**Цель:** последний целевой аудит пользовательского взаимодействия перед release gate. Проверяем все зарегистрированные входящие и исходящие события основного `/wss`, включая рассылки из HTTP/services/ботов/LiveKit, и корректность цепочки Go → Vue/Pinia. Bot Gateway `/bot/gateway/ws` — отдельный контур; прежние проверки переиспользуем, повторяем только затронутые cross-boundary flows. Не смешивать user event names с публичным Bot AsyncAPI. Не повторять C1–C8 с нуля.
+
+| Подэтап | Что делаем | Результат | Статус |
+|---|---|---|---|
+| DP 3.10.3.1 — WebSocket Inventory | Из актуального кода извлечь все inbound/outbound event types, emit/dispatch, handlers, producers/consumers, payload, sender/recipient policy и existing tests. Dynamic names, aliases, orphan/legacy handlers и unknown events отметить явно | Один компактный каталог, приоритеты P0/P1/P2/P3; не писать новый framework | 🚧 START |
+| DP 3.10.3.2 — WebSocket Authorization & Privacy | Actor/session, resource boundary, membership, server/room/DM ACL, moderation, recipient filtering, privacy/blocked users, revoke и safe DTO; исправить реальные утечки и forbidden mutations | Targeted Go tests + existing live E2E; положительные/отрицательные сценарии | ⏳ |
+| DP 3.10.3.3 — WS Lifecycle & Functional Correctness | DTO shape, ordering, duplicate/reconnect/cleanup, subscriptions, state sync, stale room/account, first-message/leave, bounded queues, concurrent writers, heartbeat/limits; проверить UI consumers и корректность применения событий | Групповые регрессии по реальным потокам, без полного переписывания WS | ⏳ |
+| DP 3.10.3.4 — Authentication & Session Security | COMP-028/030: browser storage, user OAuth provider redirects/2FA tickets, JWT query/logs, Origin/upgrade, refresh/logout/revoke, evaluate cookie/CSRF or short-lived WS ticket | Безопасный существующий flow либо минимальный обоснованный fix, verified auth regression | ⏳ |
+| DP 3.10.3.5 — Browser & HTTP Security | XSS/Markdown/v-html/URLs, CORS allowlist, CSP/security headers, cookies/CSRF при применимости, unsafe redirects, body/timeouts, no-store, log/PII; actual production config без secrets | Targeted HTTP/browser tests, release-safe config, нужные функции не ломаются | ⏳ |
+| DP 3.10.3.6 — Electron Security | Исключён по решению владельца. Отдельная задача: packaged app, IPC/preload/sandbox/navigation/deep links, desktop release | Не входит в web release gate, не считать проверенным | ⏸️ OUT OF SCOPE |
+| DP 3.10.3.7 — Regression & Sign-off | Свести findings/evidence, выполнить затронутые suites, короткий двухпользовательский UI smoke, подтвердить качество и остаточные риски | ACCEPTED или BLOCKED с конкретной причиной; без формального повторения всей истории | ⏳ |
+
+**Правила объёма:** статически пройти весь зарегистрированный user WS surface; динамически проверять рискованные и изменённые ветки с группировкой по общему механизму защиты, а не отдельный browser E2E для каждого события. Для каждой строки каталога фиксировать реальную функцию/consumer и статус (STATIC VERIFIED / TESTED / FIX NEEDED / N/A / REVIEW). Не считать статический review live PASS. Сначала P0 (утечка, обход ACL/auth, подмена actor, cross-tenant/DM, разрушение данных, устойчивый XSS/захват сессии), затем P1 (сломанный обязательный flow, lost/incorrect state, воспроизводимый критический race/DoS). P2/P3 — backlog с причиной и риском, если не влияют на безопасность релиза. При неопределённости в P0/P1 — короткий воспроизводимый тест, не молчаливый перенос. Никаких искусственных sleeps/retry, ослабления тестов/RBAC или отключения функций ради зелёных тестов.
+
+**DoD:** все user event types классифицированы; закрыты подтверждённые P0/P1 в релизном scope; проверены auth/Origin/recipient/privacy и основной lifecycle; targeted tests + UI smoke PASS, никаких необъяснённых FAIL; актуальные build/typecheck/lint (0 errors) для затронутых клиентов и Go vet/test/build; незатронутые evidence переиспользованы; оставшиеся SKIP/риски явно отражены. Electron не входит, но web/desktop-shared код нельзя ломать. Подробная постановка и команды запуска: `EchoTalk_DP_3.10.3_Handoff.md`.
+
+###### Короткий release-план на 9–13 декабря 2026 (плановые окна, не обещание результата)
+
+| Дата | Приоритет | Результат |
+|---|---|---|
+| Ср 09.12 | DP 3.10.3.1–.3 | Каталог, целевые P0/P1 fixes по WS, privacy/recipient и функциональному lifecycle |
+| Чт 10.12 | DP 3.10.3.4–.5, .7; DP 3.10.4 | Session/Origin/HTTP/browser blockers, узкий regression gate; SCA, secrets/config/storage/rollback readiness |
+| Пт 11.12 | DP 3.11 → DP 3.12 | Финальный объединённый staging-прогон и controlled deploy/smoke, публичный web/Dev Portal GO / NO-GO |
+| Сб–Вс 12–13.12 | Резерв | Только устранение настоящих release blockers и повтор затронутых проверок; без добавления задач |
+
+**DP 3.10.4 — release-focused, не новый многонедельный аудит:** актуальные Go/npm SCA и применимые image scans, secrets tracked in Git/rotation/file permissions, production config (Origins, OAuth loopback, TLS, root exception), health/readiness, backup/schema/rollback plan, место на диске. Проверить необходимый пользовательский upload через MinIO и controlled HTTPS callbacks (либо явно оценить coverage gap/доступность функций); Telegram и другие optional integrations — по фактической применимости. Повторно оценить ранее выданный LiveKit JWT и in-flight/revoke риски. Не запускать длительный soak, chaos, широкую миграцию архитектуры или повторный аудит всего Bot Gateway без подтверждённого blocker. Нельзя выдавать известную утечку/обход авторизации или отсутствие безопасного восстановления за допустимый риск только ради даты.
 
 #### DP 3.11 — Final E2E & Regression ⏳
 
-DP 3.10.1 OAuth/Gateway/user session E2E уже выполнены на staging. DP 3.11 — отдельная финальная общеплатформенная регрессия после DP 3.10.2–3.10.4, с актуальным frontend и полным путём разработчика; результаты 110/0/4 являются baseline, а не заменой DP 3.11.
+DP 3.10.1–3.10.2 и Compatibility Gate приняты на staging в описанном объёме. DP 3.11 — один финальный согласованный интеграционный прогон после DP 3.10.3–3.10.4: существующие suites и ключевой путь разработчика на актуальном frontend/backend, с reuse неизменённых проверок. Повторяем только необходимые затронутые сценарии и финальную общую smoke/regression; не устраиваем новую серию проверок без конкретного риска. Перед GO принять явное решение по SKIP и LiveKit replay window.
 
 - полный путь стороннего разработчика: создать → credentials → OAuth Start/Callback → `/bot/me` → server/rooms → сообщение;
 - OAuth негативные сценарии: неверный/повторный/истёкший code и `state`, redirect mismatch, refresh rotation/reuse, revoke, повторная установка;
@@ -1649,11 +1871,13 @@ DP 3.10.1 OAuth/Gateway/user session E2E уже выполнены на staging.
 
 - [x] Переработать OAuth UI, Quick Start и примеры (локальная проверка выполнена).
 - [x] Завершить DP 3.10.1 и staging security regression (110 PASS / 0 FAIL / 4 SKIP; отдельно проверены).
-- [ ] Контролируемый production rollout DP 3.10.1: backup, schema compatibility, rollback plan и safe smoke.
-- [ ] Завершить DP 3.10.2–3.10.4 и устранить release-blocking проблемы.
+- [ ] Контролируемый production rollout накопленных DP 3.10.1–3.10.2 и последующих необходимых fixes: backup, schema compatibility, rollback plan и safe smoke.
+- [x] Завершить DP 3.10.2 в принятом staging-объёме (8/8 наборов без FAIL; gaps документированы).
+- [x] Закрыть Frontend ↔ Backend API Compatibility Gate (принято с known coverage gaps, r11 privacy восстановлен).
+- [ ] Завершить DP 3.10.3 (.1–.5, .7; Electron .6 отдельно) и компактный DP 3.10.4; устранить release-blocking проблемы, принять решение по residual risks/coverage gaps.
 - [ ] Выполнить 3.11 E2E/regression после исправлений.
 - [ ] Получить успешные production build, typecheck, lint, SCA на актуальном frontend/backend.
-- [ ] Проверить SPA history fallback, прямые ссылки, перезагрузку страниц и загрузку `public/examples/oauth-demo/main.go`.
+- [ ] Проверить SPA history fallback, прямые ссылки, перезагрузку страниц и загрузку `public/example/oauth/main.go`.
 - [ ] Разместить frontend на публичном хостинге и подключить HTTPS-домен.
 - [ ] Сверить CORS allowlist, CSP, cookie/CSRF policy, OAuth Start/Redirect URI и API endpoint для публичного домена.
 - [ ] Провести публичный smoke: login → create → OAuth/install → messages → events/diagnostics.
@@ -1669,7 +1893,9 @@ DP 3.10.1 OAuth/Gateway/user session E2E уже выполнены на staging.
 - daily/global quotas, deferred/autocomplete, specialized selects, interaction inspector;
 - global scoped Search API, официальный SDK, advanced analytics;
 - hosted runtime/billing/releases и anomaly detection;
-- отложенные operations/security задачи из §9.4 — по отдельному приоритетному плану (не считать выполненными после публикации).
+- Electron Security и packaged desktop release — самостоятельная задача, вне текущего DP 3.10.3/web release;
+- per-connection WS ordering/parallelism, ACL query optimization и долгие нагрузочные/soak тесты — отдельный backlog, если короткий аудит не выявит release blocker;
+- некритичные ESLint warnings, optional integrations и отложенные operations/security задачи из §9.4 — по отдельному приоритетному плану (не считать выполненными после публикации; критические риски требуют устранения до GO).
 
 ---
 
@@ -2747,7 +2973,7 @@ End-to-end проверки от 2026-08-25:
 | P4.0.9 Formal API version/deprecation | ⏸️ Post-release |
 | P4.0.10 Backup/Health/Smoke/Operational Readiness | ⚠️ Практические проверки пройдены, security/infra/rollback хвосты отложены |
 
-**Принятое решение:** не вводить RC1/Docker-tag/Git-tag как обязательные действия. После DP 3.1–3.9.5 завершён DP 3.10.1 (staging verified); следующий этап DP 3.10.2, далее DP 3.10.3–3.10.4, DP 3.11 и DP 3.12. См. §9.
+**Принятое решение:** не вводить RC1/Docker-tag/Git-tag как обязательные действия. DP 3.10.1–3.10.2 и C1–C8 приняты на staging. Следующий текущий этап — DP 3.10.3 User WebSocket, Browser & HTTP, затем компактные DP 3.10.4, DP 3.11 и DP 3.12. См. §9.6.
 
 ### DP 3.9.1–3.9.5 — OAuth Flow / Developer Onboarding ✅ (локально)
 
@@ -2757,13 +2983,33 @@ End-to-end проверки от 2026-08-25:
 
 ### DP 3.10–3.12 — Public Release Preparation ⏳
 
-- **DP 3.10 — 🚧:** 3.10.1 OAuth/Tokens ✅ STAGING VERIFIED (110/0/4, 12/12 блоков); 3.10.2 RBAC/IDOR ⏳ следующий; 3.10.3 Frontend/HTTP и 3.10.4 Runtime/Dependencies ⏳.
+- **DP 3.10 — 🚧:** 3.10.1 OAuth/Tokens ✅ STAGING VERIFIED; 3.10.2 RBAC/IDOR ✅ STAGING VERIFIED WITH KNOWN COVERAGE GAPS; Compatibility Gate ✅ принят (r11); DP 3.10.3 User WS/Browser/HTTP 🚧 (.6 Electron вне scope); 3.10.4 Runtime/Infrastructure/Dependencies ⏳.
 - **DP 3.11:** финальные E2E/regression, включая негативные и межустановочные сценарии.
 - **DP 3.12:** production build, deploy, HTTPS, домен и публичный smoke/sign-off.
 
 ## Changelog после последнего обновления документации от 2026-06-26
 
+### Актуализация 2026-12-09 — Compatibility Gate принят → DP 3.10.3 🚧
+
+- C1–C7 и C8-r10 приняты, C8-r11 восстановление редактора приватности подтверждено пользователем; детали evidence и ограничения в §9.6.
+- Client r9: 0 TS errors, 0 lint errors, 196/196; r11: локально 199/199, пользователь сообщил успешные тесты/go vet и нормальный UI. Portal 171/171. Staging Browser/Auth, Message/LiveKit и targeted WS regression приняты.
+- DP 3.10.3 расширен до полного статического каталога и целевого функционального/security-аудита User WebSocket, auth/session и Browser/HTTP. Electron .6 вынесен отдельно. Никаких отключений существующих функций ради typecheck.
+- Плановый web release — 11 декабря, резерв до 13 декабря 2026; DP 3.10.4–3.12 остаются release gates. Срок не отменяет GO / NO-GO и контроль рисков.
+- Новый чат: `EchoTalk_DP_3.10.3_Handoff.md`; начинать с актуальных файлов и .1, не повторять C1–C8.
+
+### Актуализация 2026-12-04 — DP 3.10.2 RBAC & IDOR Security Audit ✅ / ⚠️
+
+*Историческая запись; актуальный статус Compatibility Gate и DP 3.10.3 — выше.*
+
+- Закрыты .1–.8 в зафиксированном staging-объёме, включая Interaction/Media authorization, 7A–7D, consistency/recovery/reconciliation и READ ONLY legacy audit.
+- E2E: 8/8 наборов без FAIL; Message 24/0/3, Event 18/0/1, общий runner 110/0/4. Старые E2E ожидания исправлены без ослабления Backend authorization; подтверждены suppression response body, monotonic epoch, intent-only contract и RuntimeEnabled fixture.
+- Из 37 legacy checks 35 без замечаний; S03/S06 — три terminal historical sessions ID 1–3 с отсутствующей комнатой и generation/binding, без tracks. Сохраняются без изменений; 90/365 дней — инвентаризация, не автоматическое удаление.
+- Восемь групп SKIP, LiveKit JWT replay window, production legacy audit и rollout открыты; детали и evidence — §9.6.
+- Следующий этап — **Frontend ↔ Backend API Compatibility** перед DP 3.10.3. Нумерация DP 3.10.3–3.12 сохранена. Полный Security Audit и production sign-off не закрыты.
+
 ### Актуализация 2026-11-25 — DP 3.10.1 Security Audit / Final Staging E2E ✅
+
+*Историческая запись; актуальный статус DP 3.10.2 и Compatibility Gate приведён выше.*
 
 - Реализованы и проверены DP 3.10.1.1–3.10.1.6: JWT/user auth, bot tokens/credentials, code/state digest, PKCE S256/exact redirect, Redis OAuth limiter.
 - DP 3.10.1.7: single-use Gateway sessions, current connection/lifecycle fences, `GatewayEpoch` и scope/subscription filtering; real event delivery/ACK/Resume/REST, subscription и reinstall backlog isolation — PASS.
@@ -2783,7 +3029,7 @@ End-to-end проверки от 2026-08-25:
 - **DP 3.9.1:** реализован полный браузерный OAuth redirect/callback: OAuth Start URL → Dev Portal authorize → callback → обмен кода на токены → `/bot/me`; пользователь подтвердил E2E success на локальном Go-сервере.
 - **DP 3.9.x UI:** унифицировано управление OAuth Start URL и Redirect URI через модалки; исправлено явное имя SQL-колонки `oauth_start_url` для GORM. Не подтверждено, удалена ли техническая лишняя колонка `o_auth_start_url` из БД — проверить при следующей схематической ревизии.
 - **DP 3.9.2–3.9.4:** Quick Start и OAuth-документация переработаны по замечаниям пользователя, Kimi и Gemini: точные HTTP-контракты, `state` и callback, installation/server/room, Bot API и Gateway/Webhook, единые HTTPS-примеры, локальный тест отдельно, без ссылок на приватные исходники.
-- **DP 3.9.5:** добавлен самостоятельный Go OAuth demo в `public/examples/oauth-demo/main.go`, ссылка скачивания и PowerShell-инструкция. По последней сообщённой серии локальных проверок — 84/84 frontend tests; Go demo компилируется и прошёл целевые обработчики. **Публичная доступность файла после deploy ещё не проверялась**.
+- **DP 3.9.5:** добавлен самостоятельный Go OAuth demo в `public/example/oauth/main.go`, ссылка скачивания и PowerShell-инструкция. По последней сообщённой серии локальных проверок — 84/84 frontend tests; Go demo компилируется и прошёл целевые обработчики. **Публичная доступность файла после deploy ещё не проверялась**.
 - **Текущий план:** DP 3.10 Security Audit → DP 3.11 final E2E/regression → DP 3.12 production readiness/hosting/domain/HTTPS. Документация принята как законченная итерация, но security audit и release gate не закрыты.
 - **Безопасность/операции:** исторические backend P4.0.1–P4.0.6 и P4.0.8 ограниченно подтверждены; `.env` в Git/права файлов, container root, миграции/rollback/offsite/chaos, возможные OAuth loopback/PKCE и актуальные зависимости остаются под review. Старый SCA PASS (2026-11-12) не отменяет нового `npm audit` на свежем frontend dependency tree.
 
@@ -2930,7 +3176,7 @@ End-to-end проверки от 2026-08-25:
 
 ## 11. Вывод
 
-### Текущее состояние на 2026-11-25
+### Текущее состояние на 2026-12-09
 
 Backend Bot Platform реализован и работает на VPS: OAuth/install/credentials, webhook/WS Gateway (ACK/resume/replay), slash commands, interactions, resource/context API, RBAC, moderation, roles, voice/media и runtime protection. Существуют REST OpenAPI и Gateway AsyncAPI. Backend media/recovery, backup/restore, health/readiness и smoke подтверждены в описанных ограниченных сценариях 2026-11-18—19.
 
@@ -2938,19 +3184,25 @@ Backend Bot Platform реализован и работает на VPS: OAuth/in
 
 **DP 3.10.1 — OAuth & Tokens Security Audit завершён (STAGING VERIFIED, 2026-11-25):** 110 PASS / 0 FAIL / 4 SKIP в финальном Security Runner; все четыре skip проверены отдельно, 12/12 контрольных блоков. JWT/OAuth/PKCE, credentials/token lifecycle, Gateway event/backlog isolation, user recovery/session E2E, Redis fail-closed и Linux Race Detector подтверждены в описанном объёме. Полный rollout последнего security-набора на VPS и post-deploy regression не подтверждены.
 
+**DP 3.10.2 — RBAC & IDOR Security Audit завершён (2026-12-04, STAGING VERIFIED WITH KNOWN COVERAGE GAPS):** 8/8 наборов без FAIL; Message 24/0/3, Event 18/0/1, общий Security Runner 110/0/4. Media 7D.1–7D.4 закрыты, 37 проверок READ ONLY: 35 с нулевым affected, 0 HIGH findings, S03/S06 относятся к одним и тем же трём terminal legacy sessions без tracks. Записи сохранены. Повторное подключение по старому LiveKit JWT может быть кратковременно возможно до удаления. Восемь групп SKIP не считаются пройденными в этой серии. Подробнее — §9.6.
+
+**Frontend ↔ Backend API Compatibility (C1–C8) — принят на staging с known coverage gaps, r11 privacy восстановлен.** Целевые результаты, принятые по пользовательским подтверждениям, и непроверенные границы — §9.6. Не считать исторические результаты доказательством текущего production deployment.
+
 ### Что осталось до публичного запуска
 
-**Обязательная последовательность:** подготовить контролируемый rollout DP 3.10.1 и safe smoke; продолжить DP 3.10.2 RBAC/IDOR → DP 3.10.3 Browser/HTTP → DP 3.10.4 Runtime/Infrastructure/Dependencies → DP 3.11 финальная общеплатформенная E2E/regression → DP 3.12 frontend build, hosting, домен, HTTPS, публичный smoke и GO / NO-GO. Staging OAuth/Gateway E2E не заменяет проверку всей платформы на актуальных зависимостях.
+**Обязательная последовательность:** DP 3.10.3 User WebSocket, Browser & HTTP (без Electron .6) → DP 3.10.4 compact Runtime/Infrastructure/Dependencies → DP 3.11 единый финальный regression/smoke → DP 3.12 controlled deploy/hosting/HTTPS и GO / NO-GO. Цель: 11 декабря 2026, резерв до 13 декабря. Backup/schema compatibility/rollback/safe smoke обязательны; staging PASS не равен rollout. Не расширять объём работ вне реальных release blockers.
 
 ### Что не объявляется закрытым
 
 - известные риски секретов в Git, прав `.env`/TLS и запуска контейнера от `root` — требуют обязательной переоценки перед публичным релизом;
 - PKCE S256 и explicit loopback allowlist проверены; production-конфигурация, browser-security/unsafe redirects, frontend JWT storage/CORS/CSRF/CSP — DP 3.10.3;
-- room-level RBAC/IDOR, privilege escalation, Interaction Runtime после ужесточения подписок — DP 3.10.2/3.11;
+- 8 групп SKIP последней RBAC/IDOR регрессии, production legacy-data audit и LiveKit JWT replay window (см. §9.6); согласовать остаточные проверки/риски до release sign-off;
+- полный User WebSocket/Browser/HTTP audit и финальный developer flow — DP 3.10.3 / DP 3.11; восстановленная privacy UI не означает полного recipient privacy enforcement; MinIO upload, Telegram и external HTTPS callbacks — явные coverage gaps;
+- Electron Security / packaged desktop app — самостоятельный этап вне текущего web release;
 - GW-006 state/persistence faults, multi-process Gateway и in-flight concurrency, полный SCA/Runtime audit — DP 3.10.4;
 - автоматический `AutoMigrate`, отсутствие миграционного rollback, offsite backup и реального Docker rollback;
 - OAuth Redis outage проверен; PostgreSQL/LiveKit failure, Redis runtime-wide outage, долгий Go/backlog/orphan stress/chaos остаются открытыми;
 - Media Limits/Usage UI, interaction inspector, официальный SDK и глобальный Search API — отложенный backlog;
 - публичная production-сборка Dev Portal и итоговый smoke — ещё не подтверждены.
 
-➡️ **Текущий этап: DP 3.10.2 — RBAC & IDOR Security Audit.** DP 3.10.1 закрыт в проверенном staging-объёме, весь DP 3.10 ещё в работе. Исторические P4.0 и текущие security E2E не подменяют финальный production sign-off.
+➡️ **Текущий этап: DP 3.10.3.1 — WebSocket Inventory.** C1–C8 приняты; весь DP 3.10 и публичный production sign-off ещё впереди. Начинаем в новом чате по `EchoTalk_DP_3.10.3_Handoff.md`.

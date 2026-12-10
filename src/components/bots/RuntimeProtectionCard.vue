@@ -93,6 +93,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useSessionView } from '@/composables/useSessionView'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -105,6 +106,7 @@ const error = ref('')
 const limits = ref<BotRuntimeLimits | null>(null)
 const stats = ref<BotRuntimeProtectionStats | null>(null)
 let requestGeneration = 0
+const isCurrentView = useSessionView()
 
 const health = computed(() => runtimeHealth(limits.value, stats.value))
 const statusLabel = computed(() => ({
@@ -117,6 +119,7 @@ const statusBadgeVariant = computed<'success' | 'danger' | 'default'>(() => {
 })
 
 const load = async () => {
+  if (!isCurrentView()) return
   const generation = ++requestGeneration
   const installationId = props.installationId
   limits.value = null
@@ -133,6 +136,7 @@ const load = async () => {
       botsApi.getInstallationRuntimeLimits(installationId),
       botsApi.getInstallationRuntimeProtectionStats(installationId),
     ])
+    if (!isCurrentView()) return
     if (generation !== requestGeneration || installationId !== props.installationId) return
 
     const failures: string[] = []
@@ -141,13 +145,16 @@ const load = async () => {
     } else {
       failures.push('Не удалось получить настройки лимитов')
     }
-    if (statsResult.status === 'fulfilled' && statsResult.value.data && !statsResult.value.error) {
+    if (statsResult.status === 'fulfilled' && statsResult.value.data && !statsResult.value.error &&
+      String(statsResult.value.data.installation_id) === String(installationId) &&
+      typeof statsResult.value.data.blocked === 'boolean') {
       stats.value = statsResult.value.data
     } else {
       failures.push('Не удалось получить текущие показатели защиты')
     }
     error.value = failures.join('. ')
   } catch (err: unknown) {
+    if (!isCurrentView()) return
     if (generation !== requestGeneration || installationId !== props.installationId) return
     error.value = err instanceof Error ? err.message : 'Не удалось загрузить состояние защиты'
   } finally {

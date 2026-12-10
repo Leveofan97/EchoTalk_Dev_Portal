@@ -42,8 +42,8 @@ test('filter and refresh preserve full server history, including revoked rows', 
 })
 
 test('missing installation scopes are not treated as an empty permission grant', () => {
-  assert.match(api, /granted_scopes\?: string\[\]/)
-  assert.match(card, /v-if="installation\.granted_scopes !== undefined"/)
+  assert.match(api, /granted_scopes\?: string\[\] \| null/)
+  assert.match(card, /v-if="grantsKnown"/)
   assert.match(card, /Сведения о выданных разрешениях недоступны/)
 })
 

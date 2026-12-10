@@ -1,0 +1,1733 @@
+asyncapi: 3.1.0
+id: urn:echotalk:bot-gateway
+info:
+  title: EchoTalk Bot Gateway
+  version: 1.1.2
+  description: 'EchoTalk Bot Gateway is the WebSocket transport for bot runtime events.
+
+
+    ## Connection flow
+
+
+    1. Obtain a short-lived gateway session token with `POST /bot/gateway/session` using the normal bot access token.
+
+    2. Open `GET /bot/gateway/ws` and send `Authorization: Bearer <session_token>` during the WebSocket upgrade. The token is single-use; obtain a fresh one for every new connection attempt. The server rejects upgrades with an Origin header.
+
+    3. EchoTalk sends `hello` immediately after the connection is registered.
+
+    4. EchoTalk delivers sequenced `event` messages. Process each event idempotently and ACK the highest successfully processed
+    `seq`.
+
+    5. Send application `heartbeat` messages while connected. WebSocket ping/pong is also used by the server for transport
+    liveness.
+
+    6. After reconnect, send `resume` with the last durable ACK sequence to replay retained events.
+
+
+    ## Sequence semantics
+
+
+    `seq` is monotonic per bot installation. `last_issued_seq` is the highest sequence allocated by the server and
+
+    `last_acked_seq` is the highest sequence durably acknowledged by the bot. Duplicate ACKs are valid; ACK values above
+
+    `last_issued_seq` are rejected as `invalid_ack`.
+
+
+    Events are retained for 24 hours. The current WebSocket resume implementation loads at most 500 events per resume request.
+
+    For a large or uncertain backlog, use the REST replay endpoint `GET /bot/events?after_seq=<seq>` to catch up in pages
+    before
+
+    continuing normal WebSocket delivery. Follow REST `meta.next_after_seq` and `meta.has_more` rather than page size; visible seq values need not be contiguous. Current scopes, subscriptions, lifecycle epoch and resource access constrain replay. The WebSocket protocol currently does not emit a `has_more` marker for resume.
+
+
+    ## Typed runtime event payloads
+
+
+    Version 1.1.2 documents the hardened public event contract: scope symmetry for sensitive events and removal of internal
+    LiveKit identifiers from public voice payloads. The WebSocket transport and control-message protocol are unchanged from 1.0.1.
+
+
+    Message content visibility:
+
+    - `message.created` and `message.updated` are delivered to installations with `room.view`;
+
+    - `payload.data.content` is included only when the target installation also has `message.content.view`;
+
+    - otherwise `content` is omitted and `content_redacted` is `true`;
+
+    - redaction happens before webhook persistence or Gateway backlog persistence.
+
+    '
+defaultContentType: application/json
+servers:
+  gateway:
+    host: '{gatewayHost}'
+    protocol: wss
+    description: EchoTalk Bot Gateway WebSocket server.
+    variables:
+      gatewayHost:
+        default: localhost:8443
+        description: EchoTalk API host and port for the target environment.
+    security:
+      - $ref: '#/components/securitySchemes/sessionBearer'
+channels:
+  botGateway:
+    address: /bot/gateway/ws
+    title: Bot Gateway
+    summary: Bidirectional WebSocket channel for bot runtime events.
+    servers:
+      - $ref: '#/servers/gateway'
+    bindings:
+      ws:
+        method: GET
+        headers:
+          type: object
+          required:
+            - Authorization
+          properties:
+            Authorization:
+              type: string
+              description: Bearer gateway session token returned by POST /bot/gateway/session.
+              examples:
+                - Bearer et.<lookup>.<secret>
+    messages:
+      hello:
+        $ref: '#/components/messages/Hello'
+      event:
+        $ref: '#/components/messages/Event'
+      error:
+        $ref: '#/components/messages/Error'
+      heartbeat:
+        $ref: '#/components/messages/Heartbeat'
+      ack:
+        $ref: '#/components/messages/Ack'
+      resume:
+        $ref: '#/components/messages/Resume'
+    description: 'Single bidirectional WebSocket channel used by one active gateway connection per bot installation.
+
+
+      Server → bot: `hello`, `event`, `error`.
+
+      Bot → server: `heartbeat`, `ack`, `resume`.
+
+      '
+operations:
+  sendGatewayMessages:
+    action: send
+    channel:
+      $ref: '#/channels/botGateway'
+    summary: Messages sent by EchoTalk Gateway to the bot.
+    messages:
+      - $ref: '#/channels/botGateway/messages/hello'
+      - $ref: '#/channels/botGateway/messages/event'
+      - $ref: '#/channels/botGateway/messages/error'
+    description: 'EchoTalk sends protocol messages to the connected bot.
+
+
+      A successful connection starts with `hello`. Runtime events are then delivered as sequenced `event` messages. Protocol
+
+      validation failures for ACK/resume are returned as `error` messages. Events may be replayed after reconnect and therefore
+
+      must be handled idempotently by `event_id` and/or `seq`.
+
+      '
+  receiveGatewayMessages:
+    action: receive
+    channel:
+      $ref: '#/channels/botGateway'
+    summary: Messages received by EchoTalk Gateway from the bot.
+    messages:
+      - $ref: '#/channels/botGateway/messages/heartbeat'
+      - $ref: '#/channels/botGateway/messages/ack'
+      - $ref: '#/channels/botGateway/messages/resume'
+    description: 'The bot sends control messages to EchoTalk.
+
+
+      - `heartbeat` refreshes application-level activity (`last_seen_at`).
+
+      - `ack` advances the installation''s durable acknowledgement sequence.
+
+      - `resume` asks EchoTalk to replay retained events strictly after `last_ack_seq`.
+
+
+      Never ACK an event before the bot has finished the work that must survive a process crash.
+
+      '
+components:
+  securitySchemes:
+    sessionBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: EchoTalk opaque gateway session token
+      description: Short-lived session token created by POST /bot/gateway/session. The current server issues it with a 300
+        second TTL and consumes it on upgrade; it cannot be reused. It must be valid during the WebSocket HTTP upgrade.
+  messages:
+    Hello:
+      name: hello
+      title: Gateway hello
+      summary: First application message sent after a successful WebSocket connection.
+      payload:
+        $ref: '#/components/schemas/HelloEnvelope'
+      description: 'Sent once after a WebSocket connection is registered.
+
+
+        Use `last_issued_seq` and `last_acked_seq` to decide whether replay is required. `heartbeat_sec` is the advertised
+
+        application heartbeat interval (currently 30 seconds).
+
+        '
+      examples:
+        - name: connected
+          summary: Initial hello after a successful WebSocket upgrade
+          payload:
+            type: hello
+            data:
+              connection_id: d3547de1-d1f2-4344-b4c2-17169b7526f9
+              installation_id: 12
+              server_id: 1
+              heartbeat_sec: 30
+              last_issued_seq: 41
+              last_acked_seq: 40
+              status: connected
+    Event:
+      name: event
+      title: Runtime event
+      summary: Sequenced bot event delivered by the Gateway.
+      payload:
+        $ref: '#/components/schemas/EventEnvelope'
+      description: 'A runtime event with a sequence number allocated for this bot installation.
+
+
+        `data.type` selects the concrete public schema of `data.payload`. The mapping is represented by
+
+        `GatewayEvent.oneOf`. Consumers must still branch on both `type` and `version`, process events
+
+        idempotently, persist required side effects, and only then ACK the durable sequence.
+
+
+        Unknown additive fields in a future compatible schema version should be ignored.'
+      examples:
+        - name: messageCreated
+          summary: New message event
+          payload:
+            type: event
+            data:
+              event_id: evt_01JCGATEWAY000000000000001
+              seq: 41
+              type: message.created
+              version: 1
+              occurred_at: '2026-11-10T11:20:00Z'
+              payload:
+                message_id: 921
+                room_id: 94
+                user_id: 42
+                type: text
+                content: Hello from EchoTalk
+                reply_to_id: 900
+                created_at: '2026-11-10T11:19:59Z'
+        - name: interactionCreated
+          summary: Button interaction event
+          payload:
+            type: event
+            data:
+              event_id: evt_01JCGATEWAY000000000000002
+              seq: 42
+              type: interaction.created
+              version: 1
+              occurred_at: '2026-11-10T11:20:15Z'
+              payload:
+                interaction_id: int_01JCGATEWAY000000000001
+                interaction_type: button
+                custom_id: approve_order
+                server_id: 1
+                room_id: 94
+                message_id: 921
+                user_id: 42
+        - name: memberTimedOut
+          summary: Moderation timeout event
+          payload:
+            type: event
+            data:
+              event_id: evt_01JCGATEWAY000000000000003
+              seq: 43
+              type: server.member.timed_out
+              version: 1
+              occurred_at: '2026-11-10T11:21:00Z'
+              payload:
+                user_id: 42
+                reason: Flood
+                expires_at: '2026-11-10T11:31:00Z'
+        - name: voiceTrackPublished
+          summary: Voice track published event
+          payload:
+            type: event
+            data:
+              event_id: evt_01JCGATEWAY000000000000004
+              seq: 44
+              type: voice.track.published
+              version: 1
+              occurred_at: '2026-11-10T11:22:00Z'
+              payload:
+                room_id: 94
+                room_name: General Voice
+                room_type: voice
+                participant:
+                  user_id: 42
+                  nickname: Andrew
+                  is_bot: false
+                track:
+                  type: audio
+                  source: MICROPHONE
+                  muted: false
+                media_session:
+                  session_id: bms_6b5431e1-0f37-47db-9fbb-d113f8898639
+                  intent: listen_and_speak
+                  status: active
+    Error:
+      name: error
+      title: Gateway protocol error
+      summary: Protocol-level error returned for invalid ACK or resume requests.
+      payload:
+        $ref: '#/components/schemas/ErrorEnvelope'
+      description: 'Protocol-level validation error.
+
+
+        `invalid_ack` means the ACK sequence is invalid for the current installation state. `invalid_resume` means the requested
+
+        resume sequence is invalid. The current protocol does not close the WebSocket solely because one of these messages
+        is sent.
+
+        '
+      examples:
+        - name: invalidAck
+          summary: ACK sequence is invalid
+          payload:
+            type: error
+            data:
+              code: invalid_ack
+              message: invalid ack
+        - name: invalidResume
+          summary: Resume sequence is invalid
+          payload:
+            type: error
+            data:
+              code: invalid_resume
+              message: invalid resume request
+    Heartbeat:
+      name: heartbeat
+      title: Application heartbeat
+      summary: Bot activity heartbeat used to refresh last_seen_at.
+      payload:
+        $ref: '#/components/schemas/HeartbeatEnvelope'
+      description: 'Application-level heartbeat from the bot.
+
+
+        The server refreshes the connection activity timestamp. `ts` is informational in the current implementation and is
+        not
+
+        validated or persisted. Transport liveness additionally uses standard WebSocket ping/pong frames.
+
+        '
+      examples:
+        - name: heartbeat
+          summary: Heartbeat sent by the bot while connected
+          payload:
+            type: heartbeat
+            data:
+              ts: 1794309600000
+    Ack:
+      name: ack
+      title: Event acknowledgement
+      summary: Acknowledges a delivered sequence number.
+      payload:
+        $ref: '#/components/schemas/AckEnvelope'
+      description: 'Acknowledges that the bot has successfully processed events through `seq`.
+
+
+        ACK is monotonic. Repeating an already acknowledged sequence is safe. A sequence above the server''s `last_issued_seq`
+        is
+
+        rejected with `invalid_ack`.
+
+        '
+      examples:
+        - name: ack41
+          summary: Acknowledge all successfully processed events through sequence 41
+          payload:
+            type: ack
+            data:
+              seq: 41
+    Resume:
+      name: resume
+      title: Resume request
+      summary: Requests replay of events after the last acknowledged sequence.
+      payload:
+        $ref: '#/components/schemas/ResumeEnvelope'
+      description: 'Requests replay strictly after `last_ack_seq`.
+
+
+        Send this after reconnect using the last acknowledgement sequence that was durably persisted by the bot. Values above
+
+        `last_issued_seq` are rejected with `invalid_resume`. Retained events are available for 24 hours. The current WebSocket
+
+        resume call loads at most 500 events and does not return `has_more`; use `GET /bot/events?after_seq=<seq>` for large
+        catch-up.
+
+        '
+      examples:
+        - name: resumeAfter41
+          summary: Replay retained events after the last durable ACK
+          payload:
+            type: resume
+            data:
+              last_ack_seq: 41
+  schemas:
+    HelloEnvelope:
+      type: object
+      required:
+        - type
+        - data
+      properties:
+        type:
+          type: string
+          enum:
+            - hello
+        data:
+          $ref: '#/components/schemas/HelloData'
+      additionalProperties: false
+    HelloData:
+      type: object
+      required:
+        - connection_id
+        - installation_id
+        - server_id
+        - heartbeat_sec
+        - last_issued_seq
+        - last_acked_seq
+        - status
+      properties:
+        connection_id:
+          type: string
+          format: uuid
+        installation_id:
+          type: integer
+          minimum: 1
+        server_id:
+          type: integer
+          minimum: 1
+        heartbeat_sec:
+          type: integer
+          minimum: 1
+          description: 'Application heartbeat interval advertised by the server. Current value: 30 seconds.'
+        last_issued_seq:
+          type: integer
+          minimum: 0
+          description: Highest sequence allocated for this installation.
+        last_acked_seq:
+          type: integer
+          minimum: 0
+          description: Highest sequence durably acknowledged by this installation.
+        status:
+          type: string
+          description: Current persisted gateway state for the installation.
+      additionalProperties: false
+    EventEnvelope:
+      type: object
+      required:
+        - type
+        - data
+      properties:
+        type:
+          type: string
+          enum:
+            - event
+        data:
+          $ref: '#/components/schemas/GatewayEvent'
+      additionalProperties: false
+    GatewayEvent:
+      oneOf:
+        - $ref: '#/components/schemas/MessageCreatedEvent'
+        - $ref: '#/components/schemas/MessageUpdatedEvent'
+        - $ref: '#/components/schemas/MessageDeletedEvent'
+        - $ref: '#/components/schemas/MessageReactionAddedEvent'
+        - $ref: '#/components/schemas/MessageReactionRemovedEvent'
+        - $ref: '#/components/schemas/MessagePinnedEvent'
+        - $ref: '#/components/schemas/MessageUnpinnedEvent'
+        - $ref: '#/components/schemas/InteractionCreatedEvent'
+        - $ref: '#/components/schemas/ServerRoleCreatedEvent'
+        - $ref: '#/components/schemas/ServerRoleUpdatedEvent'
+        - $ref: '#/components/schemas/ServerRoleDeletedEvent'
+        - $ref: '#/components/schemas/ServerRoleAssignedEvent'
+        - $ref: '#/components/schemas/ServerRoleUnassignedEvent'
+        - $ref: '#/components/schemas/ServerMemberJoinedEvent'
+        - $ref: '#/components/schemas/ServerMemberLeftEvent'
+        - $ref: '#/components/schemas/RoomMemberJoinedEvent'
+        - $ref: '#/components/schemas/RoomMemberLeftEvent'
+        - $ref: '#/components/schemas/ServerUpdatedEvent'
+        - $ref: '#/components/schemas/ServerInviteCreatedEvent'
+        - $ref: '#/components/schemas/ServerInviteRevokedEvent'
+        - $ref: '#/components/schemas/ServerRoomCreatedEvent'
+        - $ref: '#/components/schemas/ServerRoomUpdatedEvent'
+        - $ref: '#/components/schemas/ServerRoomDeletedEvent'
+        - $ref: '#/components/schemas/ServerRoomMovedEvent'
+        - $ref: '#/components/schemas/VoiceRoomStartedEvent'
+        - $ref: '#/components/schemas/VoiceRoomEndedEvent'
+        - $ref: '#/components/schemas/VoiceParticipantJoinedEvent'
+        - $ref: '#/components/schemas/VoiceParticipantLeftEvent'
+        - $ref: '#/components/schemas/VoiceTrackPublishedEvent'
+        - $ref: '#/components/schemas/VoiceTrackUnpublishedEvent'
+        - $ref: '#/components/schemas/ServerCategoryCreatedEvent'
+        - $ref: '#/components/schemas/ServerCategoryUpdatedEvent'
+        - $ref: '#/components/schemas/ServerCategoryDeletedEvent'
+        - $ref: '#/components/schemas/ServerRoomOverridesUpdatedEvent'
+        - $ref: '#/components/schemas/ServerMemberBannedEvent'
+        - $ref: '#/components/schemas/ServerMemberUnbannedEvent'
+        - $ref: '#/components/schemas/ServerMemberKickedEvent'
+        - $ref: '#/components/schemas/ServerMemberTimedOutEvent'
+        - $ref: '#/components/schemas/ServerMemberTimeoutRemovedEvent'
+      description: Typed runtime event. `type` and `payload` are paired by the selected variant.
+      x-retention-hours: 24
+      x-event-count: 39
+    GatewayEventBase:
+      type: object
+      required:
+        - event_id
+        - seq
+        - type
+        - version
+        - occurred_at
+        - payload
+      properties:
+        event_id:
+          type: string
+          description: Stable event identifier; may be used for duplicate protection.
+        seq:
+          type: integer
+          minimum: 1
+          description: Monotonic sequence number within this bot installation.
+        type:
+          type: string
+          description: Runtime event type.
+        version:
+          type: integer
+          minimum: 1
+          description: Public event schema version. Current runtime event version is 1.
+        occurred_at:
+          type: string
+          format: date-time
+        payload:
+          type: object
+          description: Event-specific payload selected by `type`.
+      additionalProperties: false
+    MessageCreatedEvent:
+      title: message.created
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - message.created
+            payload:
+              $ref: '#/components/schemas/MessageCreatedData'
+      x-required-scopes:
+        - bot
+        - room.view
+      x-event-type: message.created
+      x-event-schema-version: 1
+      x-content-scope: message.content.view
+      x-content-redaction: omit-content-and-set-content_redacted
+    MessageUpdatedEvent:
+      title: message.updated
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - message.updated
+            payload:
+              $ref: '#/components/schemas/MessageUpdatedData'
+      x-required-scopes:
+        - bot
+        - room.view
+      x-event-type: message.updated
+      x-event-schema-version: 1
+      x-content-scope: message.content.view
+      x-content-redaction: omit-content-and-set-content_redacted
+    MessageDeletedEvent:
+      title: message.deleted
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - message.deleted
+            payload:
+              $ref: '#/components/schemas/MessageDeletedData'
+      x-required-scopes:
+        - bot
+        - room.view
+      x-event-type: message.deleted
+      x-event-schema-version: 1
+    MessageReactionAddedEvent:
+      title: message.reaction.added
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - message.reaction.added
+            payload:
+              $ref: '#/components/schemas/MessageReactionEventData'
+      x-required-scopes:
+        - bot
+        - room.view
+      x-event-type: message.reaction.added
+      x-event-schema-version: 1
+    MessageReactionRemovedEvent:
+      title: message.reaction.removed
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - message.reaction.removed
+            payload:
+              $ref: '#/components/schemas/MessageReactionEventData'
+      x-required-scopes:
+        - bot
+        - room.view
+      x-event-type: message.reaction.removed
+      x-event-schema-version: 1
+    MessagePinnedEvent:
+      title: message.pinned
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - message.pinned
+            payload:
+              $ref: '#/components/schemas/MessagePinEventData'
+      x-required-scopes:
+        - bot
+        - room.view
+      x-event-type: message.pinned
+      x-event-schema-version: 1
+    MessageUnpinnedEvent:
+      title: message.unpinned
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - message.unpinned
+            payload:
+              $ref: '#/components/schemas/MessagePinEventData'
+      x-required-scopes:
+        - bot
+        - room.view
+      x-event-type: message.unpinned
+      x-event-schema-version: 1
+    InteractionCreatedEvent:
+      title: interaction.created
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - interaction.created
+            payload:
+              $ref: '#/components/schemas/InteractionCreatedData'
+      x-required-scopes:
+        - bot
+        - room.view
+      x-event-type: interaction.created
+      x-event-schema-version: 1
+    ServerRoleCreatedEvent:
+      title: server.role.created
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.role.created
+            payload:
+              $ref: '#/components/schemas/ServerRoleData'
+      x-required-scopes:
+        - bot
+        - server.roles.view
+      x-event-type: server.role.created
+      x-event-schema-version: 1
+    ServerRoleUpdatedEvent:
+      title: server.role.updated
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.role.updated
+            payload:
+              $ref: '#/components/schemas/ServerRoleData'
+      x-required-scopes:
+        - bot
+        - server.roles.view
+      x-event-type: server.role.updated
+      x-event-schema-version: 1
+    ServerRoleDeletedEvent:
+      title: server.role.deleted
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.role.deleted
+            payload:
+              $ref: '#/components/schemas/ServerRoleData'
+      x-required-scopes:
+        - bot
+        - server.roles.view
+      x-event-type: server.role.deleted
+      x-event-schema-version: 1
+    ServerRoleAssignedEvent:
+      title: server.role.assigned
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.role.assigned
+            payload:
+              $ref: '#/components/schemas/ServerRoleData'
+      x-required-scopes:
+        - bot
+        - server.roles.view
+        - server.members.view
+      x-event-type: server.role.assigned
+      x-event-schema-version: 1
+    ServerRoleUnassignedEvent:
+      title: server.role.unassigned
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.role.unassigned
+            payload:
+              $ref: '#/components/schemas/ServerRoleData'
+      x-required-scopes:
+        - bot
+        - server.roles.view
+        - server.members.view
+      x-event-type: server.role.unassigned
+      x-event-schema-version: 1
+    ServerMemberJoinedEvent:
+      title: server.member.joined
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.member.joined
+            payload:
+              $ref: '#/components/schemas/ServerMemberActivityData'
+      x-required-scopes:
+        - bot
+        - server.members.view
+      x-event-type: server.member.joined
+      x-event-schema-version: 1
+    ServerMemberLeftEvent:
+      title: server.member.left
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.member.left
+            payload:
+              $ref: '#/components/schemas/ServerMemberActivityData'
+      x-required-scopes:
+        - bot
+        - server.members.view
+      x-event-type: server.member.left
+      x-event-schema-version: 1
+    RoomMemberJoinedEvent:
+      title: room.member.joined
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - room.member.joined
+            payload:
+              $ref: '#/components/schemas/RoomMemberActivityData'
+      x-required-scopes:
+        - bot
+        - room.view
+        - server.members.view
+      x-event-type: room.member.joined
+      x-event-schema-version: 1
+    RoomMemberLeftEvent:
+      title: room.member.left
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - room.member.left
+            payload:
+              $ref: '#/components/schemas/RoomMemberActivityData'
+      x-required-scopes:
+        - bot
+        - room.view
+        - server.members.view
+      x-event-type: room.member.left
+      x-event-schema-version: 1
+    ServerUpdatedEvent:
+      title: server.updated
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.updated
+            payload:
+              $ref: '#/components/schemas/ServerUpdatedEventData'
+      x-required-scopes:
+        - bot
+        - server.view
+      x-event-type: server.updated
+      x-event-schema-version: 1
+    ServerInviteCreatedEvent:
+      title: server.invite.created
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.invite.created
+            payload:
+              $ref: '#/components/schemas/ServerInviteEventData'
+      x-required-scopes:
+        - bot
+        - server.invites.view
+      x-event-type: server.invite.created
+      x-event-schema-version: 1
+    ServerInviteRevokedEvent:
+      title: server.invite.revoked
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.invite.revoked
+            payload:
+              $ref: '#/components/schemas/ServerInviteEventData'
+      x-required-scopes:
+        - bot
+        - server.invites.view
+      x-event-type: server.invite.revoked
+      x-event-schema-version: 1
+    ServerRoomCreatedEvent:
+      title: server.room.created
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.room.created
+            payload:
+              $ref: '#/components/schemas/ServerRoomData'
+      x-required-scopes:
+        - bot
+        - server.view
+        - room.view
+      x-event-type: server.room.created
+      x-event-schema-version: 1
+    ServerRoomUpdatedEvent:
+      title: server.room.updated
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.room.updated
+            payload:
+              $ref: '#/components/schemas/ServerRoomData'
+      x-required-scopes:
+        - bot
+        - server.view
+        - room.view
+      x-event-type: server.room.updated
+      x-event-schema-version: 1
+    ServerRoomDeletedEvent:
+      title: server.room.deleted
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.room.deleted
+            payload:
+              $ref: '#/components/schemas/ServerRoomData'
+      x-required-scopes:
+        - bot
+        - server.view
+        - room.view
+      x-event-type: server.room.deleted
+      x-event-schema-version: 1
+    ServerRoomMovedEvent:
+      title: server.room.moved
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.room.moved
+            payload:
+              $ref: '#/components/schemas/ServerRoomData'
+      x-required-scopes:
+        - bot
+        - server.view
+        - room.view
+      x-event-type: server.room.moved
+      x-event-schema-version: 1
+    VoiceRoomStartedEvent:
+      title: voice.room.started
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - voice.room.started
+            payload:
+              $ref: '#/components/schemas/VoiceRoomEventData'
+      x-required-scopes:
+        - bot
+        - voice.view
+      x-event-type: voice.room.started
+      x-event-schema-version: 1
+    VoiceRoomEndedEvent:
+      title: voice.room.ended
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - voice.room.ended
+            payload:
+              $ref: '#/components/schemas/VoiceRoomEventData'
+      x-required-scopes:
+        - bot
+        - voice.view
+      x-event-type: voice.room.ended
+      x-event-schema-version: 1
+    VoiceParticipantJoinedEvent:
+      title: voice.participant.joined
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - voice.participant.joined
+            payload:
+              $ref: '#/components/schemas/VoiceParticipantEventData'
+      x-required-scopes:
+        - bot
+        - voice.view
+      x-event-type: voice.participant.joined
+      x-event-schema-version: 1
+    VoiceParticipantLeftEvent:
+      title: voice.participant.left
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - voice.participant.left
+            payload:
+              $ref: '#/components/schemas/VoiceParticipantEventData'
+      x-required-scopes:
+        - bot
+        - voice.view
+      x-event-type: voice.participant.left
+      x-event-schema-version: 1
+    VoiceTrackPublishedEvent:
+      title: voice.track.published
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - voice.track.published
+            payload:
+              $ref: '#/components/schemas/VoiceTrackEventData'
+      x-required-scopes:
+        - bot
+        - voice.view
+        - voice.listen
+      x-event-type: voice.track.published
+      x-event-schema-version: 1
+    VoiceTrackUnpublishedEvent:
+      title: voice.track.unpublished
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - voice.track.unpublished
+            payload:
+              $ref: '#/components/schemas/VoiceTrackEventData'
+      x-required-scopes:
+        - bot
+        - voice.view
+        - voice.listen
+      x-event-type: voice.track.unpublished
+      x-event-schema-version: 1
+    ServerCategoryCreatedEvent:
+      title: server.category.created
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.category.created
+            payload:
+              $ref: '#/components/schemas/ServerCategoryData'
+      x-required-scopes:
+        - bot
+        - server.view
+      x-event-type: server.category.created
+      x-event-schema-version: 1
+    ServerCategoryUpdatedEvent:
+      title: server.category.updated
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.category.updated
+            payload:
+              $ref: '#/components/schemas/ServerCategoryData'
+      x-required-scopes:
+        - bot
+        - server.view
+      x-event-type: server.category.updated
+      x-event-schema-version: 1
+    ServerCategoryDeletedEvent:
+      title: server.category.deleted
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.category.deleted
+            payload:
+              $ref: '#/components/schemas/ServerCategoryData'
+      x-required-scopes:
+        - bot
+        - server.view
+      x-event-type: server.category.deleted
+      x-event-schema-version: 1
+    ServerRoomOverridesUpdatedEvent:
+      title: server.room_overrides.updated
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.room_overrides.updated
+            payload:
+              $ref: '#/components/schemas/ServerRoomOverridesData'
+      x-required-scopes:
+        - bot
+        - server.manageRooms
+      x-event-type: server.room_overrides.updated
+      x-event-schema-version: 1
+    ServerMemberBannedEvent:
+      title: server.member.banned
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.member.banned
+            payload:
+              $ref: '#/components/schemas/ServerMemberModerationData'
+      x-required-scopes:
+        - bot
+        - server.members.view
+      x-event-type: server.member.banned
+      x-event-schema-version: 1
+    ServerMemberUnbannedEvent:
+      title: server.member.unbanned
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.member.unbanned
+            payload:
+              $ref: '#/components/schemas/ServerMemberModerationData'
+      x-required-scopes:
+        - bot
+        - server.members.view
+      x-event-type: server.member.unbanned
+      x-event-schema-version: 1
+    ServerMemberKickedEvent:
+      title: server.member.kicked
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.member.kicked
+            payload:
+              $ref: '#/components/schemas/ServerMemberModerationData'
+      x-required-scopes:
+        - bot
+        - server.members.view
+      x-event-type: server.member.kicked
+      x-event-schema-version: 1
+    ServerMemberTimedOutEvent:
+      title: server.member.timed_out
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.member.timed_out
+            payload:
+              $ref: '#/components/schemas/ServerMemberModerationData'
+      x-required-scopes:
+        - bot
+        - server.members.view
+      x-event-type: server.member.timed_out
+      x-event-schema-version: 1
+    ServerMemberTimeoutRemovedEvent:
+      title: server.member.timeout_removed
+      allOf:
+        - $ref: '#/components/schemas/GatewayEventBase'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - server.member.timeout_removed
+            payload:
+              $ref: '#/components/schemas/ServerMemberModerationData'
+      x-required-scopes:
+        - bot
+        - server.members.view
+      x-event-type: server.member.timeout_removed
+      x-event-schema-version: 1
+    MessageCreatedData:
+      type: object
+      required:
+        - message_id
+        - room_id
+        - user_id
+        - type
+        - created_at
+        - content_redacted
+      properties:
+        message_id:
+          type: integer
+          minimum: 1
+        room_id:
+          type: integer
+          minimum: 1
+        user_id:
+          type: integer
+          minimum: 1
+        type:
+          type: string
+        content:
+          type: string
+          description: Message content. Present only when the target installation has `message.content.view`.
+        reply_to_id:
+          type: integer
+          minimum: 1
+        created_at: &id001
+          type: string
+          format: date-time
+        content_redacted:
+          type: boolean
+          description: True when message content was omitted because the target installation does not have `message.content.view`.
+      additionalProperties: false
+    MessageUpdatedData:
+      type: object
+      required:
+        - message_id
+        - room_id
+        - user_id
+        - updated_at
+        - content_redacted
+      properties:
+        message_id:
+          type: integer
+          minimum: 1
+        room_id:
+          type: integer
+          minimum: 1
+        user_id:
+          type: integer
+          minimum: 1
+        content:
+          type: string
+          description: Message content. Present only when the target installation has `message.content.view`.
+        updated_at: *id001
+        content_redacted:
+          type: boolean
+          description: True when message content was omitted because the target installation does not have `message.content.view`.
+      additionalProperties: false
+    MessageDeletedData:
+      type: object
+      required:
+        - message_id
+        - room_id
+        - user_id
+        - deleted_at
+      properties:
+        message_id:
+          type: integer
+          minimum: 1
+        room_id:
+          type: integer
+          minimum: 1
+        user_id:
+          type: integer
+          minimum: 1
+        deleted_at: *id001
+      additionalProperties: false
+    MessageReactionEventData:
+      type: object
+      required:
+        - message_id
+        - room_id
+        - user_id
+        - emoji
+      properties:
+        message_id:
+          type: integer
+          minimum: 1
+        room_id:
+          type: integer
+          minimum: 1
+        user_id:
+          type: integer
+          minimum: 1
+        emoji:
+          type: string
+        code:
+          type: string
+      additionalProperties: false
+    MessagePinEventData:
+      type: object
+      required:
+        - message_id
+        - room_id
+        - user_id
+      properties:
+        message_id:
+          type: integer
+          minimum: 1
+        room_id:
+          type: integer
+          minimum: 1
+        user_id:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    InteractionCreatedData:
+      type: object
+      required:
+        - interaction_id
+        - interaction_type
+        - custom_id
+        - server_id
+        - room_id
+        - message_id
+        - user_id
+      properties:
+        interaction_id:
+          type: string
+        interaction_type:
+          type: string
+        custom_id:
+          type: string
+        server_id:
+          type: integer
+          minimum: 1
+        room_id:
+          type: integer
+          minimum: 1
+        message_id:
+          type: integer
+          minimum: 1
+        user_id:
+          type: integer
+          minimum: 1
+        values:
+          type: array
+          items:
+            type: string
+        modal_values:
+          type: object
+          additionalProperties:
+            type: string
+      additionalProperties: false
+    ServerRoleData:
+      type: object
+      required:
+        - role_id
+      properties:
+        role_id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        user_id:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    ServerRoomData:
+      type: object
+      required:
+        - room_id
+      properties:
+        room_id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        type:
+          type: string
+        category_id:
+          type: integer
+          minimum: 1
+        position:
+          type: integer
+          minimum: 0
+        max_participants:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    ServerCategoryData:
+      type: object
+      required:
+        - category_id
+      properties:
+        category_id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        parent_id:
+          type: integer
+          minimum: 1
+        position:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    ServerRoomOverridesData:
+      type: object
+      required:
+        - room_id
+        - count
+      properties:
+        room_id:
+          type: integer
+          minimum: 1
+        count:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    ServerMemberModerationData:
+      type: object
+      required:
+        - user_id
+      properties:
+        user_id:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+        expires_at: *id001
+      additionalProperties: false
+    ServerMemberActivityData:
+      type: object
+      required:
+        - user_id
+      properties:
+        user_id:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    RoomMemberActivityData:
+      type: object
+      required:
+        - room_id
+        - user_id
+        - room_name
+        - room_type
+      properties:
+        room_id:
+          type: integer
+          minimum: 1
+        user_id:
+          type: integer
+          minimum: 1
+        room_name:
+          type: string
+        room_type:
+          type: string
+      additionalProperties: false
+    ServerUpdatedEventData:
+      type: object
+      required:
+        - server_id
+        - name
+        - description
+        - is_private
+      properties:
+        server_id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        description:
+          type: string
+        description_md:
+          type: string
+        is_private:
+          type: boolean
+      additionalProperties: false
+    ServerInviteEventData:
+      type: object
+      required:
+        - invite_id
+        - code
+        - server_id
+        - max_uses
+        - uses
+      properties:
+        invite_id:
+          type: integer
+          minimum: 1
+        code:
+          type: string
+        server_id:
+          type: integer
+          minimum: 1
+        created_by:
+          type: integer
+          minimum: 1
+        revoked_by:
+          type: integer
+          minimum: 1
+        expires_at: *id001
+        max_uses:
+          type: integer
+          minimum: 0
+        uses:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    VoiceParticipantDTO:
+      type: object
+      required:
+        - is_bot
+      properties:
+        user_id:
+          type: integer
+          minimum: 1
+        nickname:
+          type: string
+        avatar_url:
+          type: string
+        is_bot:
+          type: boolean
+      description: Public EchoTalk participant projection. LiveKit identity and participant SID are intentionally omitted.
+      additionalProperties: false
+    VoiceTrackDTO:
+      type: object
+      required:
+        - type
+        - source
+        - muted
+      properties:
+        type:
+          type: string
+        source:
+          type: string
+        muted:
+          type: boolean
+      description: Public track state. LiveKit track SID and internal track name are intentionally omitted.
+      additionalProperties: false
+    VoiceMediaSessionEventDTO:
+      type: object
+      required:
+        - session_id
+        - intent
+        - status
+      properties:
+        session_id:
+          type: string
+        intent:
+          type: string
+        status:
+          type: string
+        end_reason:
+          type: string
+      description: Present only when the media session belongs to the receiving bot installation. Installation ID is not exposed.
+      additionalProperties: false
+    VoiceRoomEventData:
+      type: object
+      required:
+        - room_id
+        - room_name
+        - room_type
+      properties:
+        room_id:
+          type: integer
+          minimum: 1
+        room_name:
+          type: string
+        room_type:
+          type: string
+      description: Public voice room projection. Internal LiveKit room name is intentionally omitted.
+      additionalProperties: false
+    VoiceParticipantEventData:
+      type: object
+      required:
+        - room_id
+        - room_name
+        - room_type
+        - participant
+      properties:
+        room_id:
+          type: integer
+          minimum: 1
+        room_name:
+          type: string
+        room_type:
+          type: string
+        participant:
+          $ref: '#/components/schemas/VoiceParticipantDTO'
+      additionalProperties: false
+    VoiceTrackEventData:
+      type: object
+      required:
+        - room_id
+        - room_name
+        - room_type
+        - participant
+        - track
+      properties:
+        room_id:
+          type: integer
+          minimum: 1
+        room_name:
+          type: string
+        room_type:
+          type: string
+        participant:
+          $ref: '#/components/schemas/VoiceParticipantDTO'
+        track:
+          $ref: '#/components/schemas/VoiceTrackDTO'
+        media_session:
+          $ref: '#/components/schemas/VoiceMediaSessionEventDTO'
+      description: Public track event. Internal LiveKit identifiers are removed; media_session is included only for its owning installation.
+      additionalProperties: false
+    ErrorEnvelope:
+      type: object
+      required:
+        - type
+        - data
+      properties:
+        type:
+          type: string
+          enum:
+            - error
+        data:
+          $ref: '#/components/schemas/GatewayError'
+      additionalProperties: false
+    GatewayError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - invalid_ack
+            - invalid_resume
+        message:
+          type: string
+      additionalProperties: false
+    HeartbeatEnvelope:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - heartbeat
+        data:
+          $ref: '#/components/schemas/HeartbeatData'
+      additionalProperties: false
+    HeartbeatData:
+      type: object
+      properties:
+        ts:
+          type: integer
+          minimum: 0
+          description: Client timestamp in milliseconds since Unix epoch. The current server does not validate or persist
+            this value.
+      additionalProperties: false
+    AckEnvelope:
+      type: object
+      required:
+        - type
+        - data
+      properties:
+        type:
+          type: string
+          enum:
+            - ack
+        data:
+          $ref: '#/components/schemas/AckData'
+      additionalProperties: false
+    AckData:
+      type: object
+      required:
+        - seq
+      properties:
+        seq:
+          type: integer
+          minimum: 1
+          description: Acknowledged sequence. ACK is monotonic; values above last_issued_seq are rejected.
+      additionalProperties: false
+    ResumeEnvelope:
+      type: object
+      required:
+        - type
+        - data
+      properties:
+        type:
+          type: string
+          enum:
+            - resume
+        data:
+          $ref: '#/components/schemas/ResumeData'
+      additionalProperties: false
+    ResumeData:
+      type: object
+      required:
+        - last_ack_seq
+      properties:
+        last_ack_seq:
+          type: integer
+          minimum: 0
+          description: Replay starts strictly after this sequence. Values above last_issued_seq are rejected.
+      additionalProperties: false
+x-echotalk-gateway:
+  sessionEndpoint: POST /bot/gateway/session
+  sessionTokenTtlSeconds: 300
+  maxInboundMessageBytes: 65536
+  sendQueueSize: 256
+  websocketPingIntervalSeconds: 30
+  websocketPongTimeoutSeconds: 90
+  resumeReplayBatchLimit: 500
+  eventRetentionHours: 24
+  originPolicy: 'Non-browser bot clients only: WebSocket upgrade requests carrying an Origin header are rejected by the current controller.'
+  duplicateHandling: Bots should deduplicate by event_id and/or ignore seq <= last acknowledged sequence, then ACK successfully
+    processed events.
+  ackSemantics: Monotonic per installation; duplicate/lower ACK is accepted, ACK above last_issued_seq is invalid.
+  resumeSemantics: Replay is strictly after last_ack_seq; current WebSocket call returns at most 500 retained events.
+  largeBacklogRecovery: Use GET /bot/events?after_seq=<seq> for paginated catch-up, following meta.next_after_seq and meta.has_more when backlog may exceed one WS resume batch.
+  clientDurabilityRule: Persist application side effects before advancing the durable ACK sequence.
+  typedEventPayloads: true
+  publicRuntimeEventCount: 39
+  eventSchemaVersion: 1
+  typedPayloadSource: Go DTOs from services/botplatform/event_payloads.go and public event catalog

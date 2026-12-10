@@ -8,12 +8,11 @@ export interface BotAvailableEvent {
   required_scopes: string[]
 }
 
-export interface BotApp {
+export interface BotSummary {
   id: number
   owner_id: number
   name: string
   description: string | null
-  readme_md?: string
   oauth_start_url?: string
   avatar_url: string | null
   is_public: boolean
@@ -22,20 +21,39 @@ export interface BotApp {
   updated_at: string
 
   scopes?: string[]
+  redirect_uris?: string[]
+}
+
+export interface BotApp extends BotSummary {
+  readme_md?: string
   events?: string[]
   available_events?: BotAvailableEvent[]
-  redirect_uris?: string[]
-
-  credentials?: BotCredential[]
+  credentials?: { id: number; client_id: string; type: BotCredential['type']; created_at: string; last_used: string | null }[]
 }
 
 export interface CreateBotPayload {
   name: string
   description?: string
   readme_md?: string
+  scopes?: string[]
+}
+
+export interface UpdateBotPayload {
+  name?: string
+  description?: string
+  readme_md?: string
+  oauth_start_url?: string
   avatar_url?: string
   is_public?: boolean
   scopes?: string[]
+  redirect_uris?: string[]
+  status?: 'draft' | 'active' | 'suspended'
+}
+
+export interface BotPublication {
+  id: number
+  status: 'active'
+  is_public: boolean
 }
 
 export interface BotCredential {

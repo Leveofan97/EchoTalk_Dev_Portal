@@ -296,7 +296,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { useSessionView } from '@/composables/useSessionView'
 import { useAuthStore } from '@/stores/auth'
 import { useBotsStore } from '@/stores/bots'
 import { botsApi, type PublicBotDetail } from '@/api/bots'
@@ -310,8 +311,10 @@ import BotMarkdown from '@/components/bots/BotMarkdown.vue'
 import type { ServerForInstall } from '@/types'
 
 const route = useRoute()
+const router = useRouter()
 const authStore = useAuthStore()
 const botsStore = useBotsStore()
+const isCurrentView = useSessionView()
 
 const bot = ref<PublicBotDetail | null>(null)
 const authReady = ref(false)
@@ -369,17 +372,19 @@ const loadBot = async () => {
 }
 
 const redirectToLogin = () => {
-  localStorage.setItem('redirect_after_login', window.location.href)
-  window.location.href = `https://echotalk.ru/login?redirect=${encodeURIComponent(window.location.href)}`
+  try { sessionStorage.setItem('redirect_after_login', route.fullPath) } catch { /* unavailable */ }
+  void router.push({ name: 'home', query: { login: '1' } })
 }
 
 const loadInstallServers = async () => {
+  if (!isCurrentView()) return
   serversLoading.value = true
   serversError.value = ''
   botsStore.error = null
   botsStore.serversForInstall = []
   try {
     await botsStore.fetchServersForInstall(botId.value)
+    if (!isCurrentView()) return
     serversError.value = botsStore.error || ''
   } catch {
     serversError.value = 'Не удалось загрузить список серверов'
@@ -396,6 +401,7 @@ const startInstall = async () => {
     redirectToLogin()
     return
   }
+  if (!isCurrentView()) return
   if (!oauthStartRequest.value) {
     // Marketplace installation must first visit the bot's backend so the client
     // can create an HttpOnly-cookie-bound state before returning to EchoTalk.
@@ -452,7 +458,7 @@ const backToScopes = () => {
 }
 
 const confirmInstall = async () => {
-  if (botsStore.isInstalling || !selectedServer.value || !bot.value || !selectedScopes.value.length) return
+  if (!isCurrentView() || botsStore.isInstalling || !selectedServer.value || !bot.value || !selectedScopes.value.length) return
   installAuthorizeError.value = ''
   const request = oauthStartRequest.value
   if (!request) {
@@ -468,6 +474,8 @@ const confirmInstall = async () => {
     code_challenge: request.codeChallenge,
     code_challenge_method: request.codeChallengeMethod,
   })
+  if (!isCurrentView()) return
+  if (installStep.value !== 'confirm' || oauthStartRequest.value !== request) return
   if (!result) {
     installAuthorizeError.value = botsStore.error || 'Не удалось выполнить OAuth-авторизацию'
     return
@@ -487,7 +495,7 @@ const cancelInstall = () => {
   selectedScopes.value = []
   installAuthorizeError.value = ''
   serversError.value = ''
-  botsStore.serversForInstall = []
+  if (isCurrentView()) botsStore.serversForInstall = []
 }
 
 watch(botId, () => {

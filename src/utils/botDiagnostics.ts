@@ -6,7 +6,7 @@ export function diagnosticNumber(value: number | null | undefined): string {
 }
 
 export function diagnosticSequence(value: number | null | undefined): string {
-  return typeof value === 'number' && Number.isFinite(value) ? `#${value}` : '—'
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? `#${value}` : '—'
 }
 
 export function diagnosticDate(value: string | null | undefined): string {
@@ -33,8 +33,8 @@ export function runtimeHealth(
   stats: { blocked: boolean } | null,
 ): RuntimeHealth {
   if (stats?.blocked) return 'blocked'
-  if (limits && !limits.enabled) return 'disabled'
-  if (limits && stats) return 'active'
+  if (limits?.enabled === false) return 'disabled'
+  if (limits?.enabled === true && stats?.blocked === false) return 'active'
   return 'unknown'
 }
 

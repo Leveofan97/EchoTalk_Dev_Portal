@@ -19,6 +19,7 @@
                 v-model="form.email"
                 label="Email"
                 type="email"
+                autocomplete="username"
                 placeholder="your@email.com"
                 required
                 :disabled="authStore.isLoading"
@@ -28,6 +29,7 @@
                 v-model="form.password"
                 label="Пароль"
                 type="password"
+                autocomplete="current-password"
                 placeholder="••••••••"
                 required
                 :disabled="authStore.isLoading"
@@ -82,6 +84,9 @@
                 label="Код 2FA"
                 type="text"
                 placeholder="000000"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                pattern="[0-9]{6}"
                 maxlength="6"
                 required
                 :disabled="authStore.isLoading"
@@ -91,7 +96,8 @@
                 <button
                   type="button"
                   class="link-button"
-                  @click="showBackupCode = !showBackupCode"
+                  :disabled="authStore.isLoading"
+                  @click="toggleBackupCode"
                 >
                   {{ showBackupCode ? 'Использовать код 2FA' : 'Использовать резервный код' }}
                 </button>
@@ -102,7 +108,11 @@
                 v-model="backupCode"
                 label="Резервный код"
                 type="text"
-                placeholder="xxxx-xxxx-xxxx"
+                placeholder="ABCD-XXXXXXXXXXX"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                maxlength="128"
                 required
                 :disabled="authStore.isLoading"
               />
@@ -133,7 +143,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import Button from '@/components/ui/Button.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -158,76 +168,99 @@ const form = reactive({
   remember: true,
 })
 
-const show2FA = ref(false)
+const show2FA = computed(() => authStore.pending2FA !== null)
 const twoFACode = ref('')
 const backupCode = ref('')
 const showBackupCode = ref(false)
+// Keep the first factor only in this modal's memory while its challenge is open.
+// Never put the password into Pinia, localStorage or sessionStorage.
+let pendingPassword = ''
+let formGeneration = 0
 
-// Сброс формы при открытии
-watch(() => props.isOpen, (isOpen) => {
-  if (isOpen) {
-    authStore.clearError()
-    // Проверяем, есть ли pending 2FA из предыдущей сессии
-    if (authStore.pending2FA) {
-      show2FA.value = true
-      form.email = authStore.pending2FA.email
-    } else {
-      show2FA.value = false
-      form.email = ''
-      form.password = ''
-      twoFACode.value = ''
-      backupCode.value = ''
-      showBackupCode.value = false
-    }
-  }
-})
+const clearCodes = () => {
+  twoFACode.value = ''
+  backupCode.value = ''
+}
+
+const clearSensitiveFields = () => {
+  form.password = ''
+  pendingPassword = ''
+  clearCodes()
+  showBackupCode.value = false
+}
+
+const resetAttempt = () => {
+  formGeneration++
+  clearSensitiveFields()
+  authStore.cancel2FA()
+}
+
+// Reload/open/close always starts a new login. No persisted challenge can be resumed.
+watch(() => props.isOpen, () => {
+  resetAttempt()
+  form.email = ''
+}, { immediate: true, flush: 'sync' })
+onBeforeUnmount(resetAttempt)
+// Also wipe the modal's copy if another action (e.g. logout) clears the challenge.
+watch(show2FA, (active) => {
+  if (!active) clearSensitiveFields()
+}, { flush: 'sync' })
 
 const close = () => {
   if (!authStore.isLoading) {
+    resetAttempt()
     emit('close')
   }
 }
 
 const handleLogin = async () => {
+  if (authStore.isLoading || !props.isOpen) return
+  const generation = formGeneration
+  const password = form.password
+  clearSensitiveFields()
   const result = await authStore.login({
     email: form.email,
-    password: form.password,
+    password,
     remember: form.remember,
   })
 
+  if (result.cancelled || !props.isOpen || generation !== formGeneration) return
   if (result.requires2FA) {
-    show2FA.value = true
+    pendingPassword = password
   } else if (result.success) {
-    // Родитель закрывает окно и выполняет отложенный переход.
-    // Повторный close отменял навигацию после входа.
-    emit('success')
-    // Сброс формы
+    clearSensitiveFields()
     form.email = ''
-    form.password = ''
+    // Parent owns navigation after successful login; do not emit close as well.
+    emit('success')
   }
-  // Если ошибка - остаёмся на форме, ошибка отобразится из store
 }
 
 const handle2FA = async () => {
-  const code = showBackupCode.value ? backupCode.value : twoFACode.value
-  const result = await authStore.complete2FA(code, showBackupCode.value)
+  if (authStore.isLoading || !props.isOpen) return
+  const generation = formGeneration
+  const isBackup = showBackupCode.value
+  const code = isBackup ? backupCode.value : twoFACode.value
+  clearCodes()
+  const result = await authStore.complete2FA(pendingPassword, code, isBackup)
 
+  if (result.cancelled || !props.isOpen || generation !== formGeneration) return
+  if (!authStore.pending2FA) clearSensitiveFields()
   if (result.success) {
-    // Родитель закрывает окно и выполняет отложенный переход.
-    // Повторный close отменял навигацию после входа.
+    form.email = ''
     emit('success')
-    // Сброс
-    show2FA.value = false
-    twoFACode.value = ''
-    backupCode.value = ''
-    showBackupCode.value = false
   }
 }
 
-const handleCancel2FA = () => {
-  authStore.cancel2FA()
-  show2FA.value = false
+const toggleBackupCode = () => {
+  if (authStore.isLoading) return
+  clearCodes()
   authStore.clearError()
+  showBackupCode.value = !showBackupCode.value
+}
+
+const handleCancel2FA = () => {
+  if (authStore.isLoading) return
+  resetAttempt()
 }
 </script>
 

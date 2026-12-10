@@ -11,7 +11,7 @@ import {
   runtimeHealth,
 } from '../src/utils/botDiagnostics.ts'
 
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const gateway = read('../src/components/bots/GatewayStatusCard.vue')
 const protection = read('../src/components/bots/RuntimeProtectionCard.vue')
 const detail = read('../src/views/BotDetailView.vue')
@@ -22,6 +22,7 @@ test('missing diagnostics data is not converted into zero', () => {
   assert.equal(diagnosticNumber(0), '0')
   assert.equal(diagnosticSequence(null), '—')
   assert.equal(diagnosticSequence(0), '#0')
+  assert.equal(diagnosticSequence(Number.MAX_SAFE_INTEGER + 1), '—')
   assert.equal(diagnosticDate(null), '—')
   assert.equal(diagnosticDate('invalid-date'), '—')
 })
@@ -39,7 +40,11 @@ test('runtime summary distinguishes blocked, disabled and partially unavailable'
   assert.equal(runtimeHealth({ enabled: true }, { blocked: false }), 'active')
   assert.equal(runtimeHealth({ enabled: false }, { blocked: false }), 'disabled')
   assert.equal(runtimeHealth(null, { blocked: true }), 'blocked')
-  assert.equal(runtimeBlockReason('auto_block_runtime_abuse'), 'Автоматическая блокировка за превышение лимитов')
+  assert.equal(runtimeHealth({}, { blocked: false }), 'unknown')
+  assert.equal(
+    runtimeBlockReason('auto_block_runtime_abuse'),
+    'Автоматическая блокировка за превышение лимитов',
+  )
 })
 
 test('unknown gateway state is not labeled disconnected', () => {
@@ -61,9 +66,15 @@ test('diagnostics ignore stale results on new installation or repeat refresh', (
 })
 
 test('gateway diagnostics is available independently of active transport', () => {
-  const area = detail.slice(detail.indexOf('id="bot-protection"'), detail.indexOf('id="bot-panel-danger"'))
+  const area = detail.slice(
+    detail.indexOf('id="bot-protection"'),
+    detail.indexOf('id="bot-panel-danger"'),
+  )
   assert.match(area, /<GatewayStatusCard/)
-  assert.match(area, /:transport-active="deliveryMode === 'websocket'"/)
+  assert.match(
+    area,
+    /:transport-active="installationWebhook \? installationWebhook.enabled && installationWebhook.event_delivery === 'websocket' : null"/,
+  )
   assert.doesNotMatch(area, /v-if="deliveryMode === 'websocket'"/)
   assert.match(area, /class="diagnostics-panels"/)
 })

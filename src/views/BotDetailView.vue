@@ -48,7 +48,7 @@
             :loading="isPublishing"
             @click="publishBot"
           >
-            <AppIcon name="rocket" :size="20" /> Опубликовать бота
+            <AppIcon name="rocket" :size="20" /> Активировать бота
           </Button>
         </div>
       </div>
@@ -84,12 +84,13 @@
     <span>Выбранный сервер</span>
     <small>Настройки и подписки относятся к конкретной установке</small>
   </div>
-  <select v-model="selectedWebhookInstallationId" class="form-select ui-control" :class="{ 'is-placeholder': !selectedWebhookInstallationId }" aria-label="Выберите установку" @change="handleSelectWebhookInstallation">
+  <select v-model="selectedWebhookInstallationId" class="form-select ui-control" :class="{ 'is-placeholder': !selectedWebhookInstallationId }" aria-label="Выберите установку" :disabled="!installationsVerified || isRefreshingInstallations || isSavingWebhook || isRotatingWebhookSecret || isUpdating || isRevokingInstallation" @change="handleSelectWebhookInstallation">
     <option value="">Выберите сервер</option>
     <option v-for="installation in activeInstallationsList" :key="installation.id" :value="String(installation.id)">
       {{ installation.server_name || `Сервер ${installation.server_id}` }} · #{{ installation.id }}
     </option>
   </select>
+  <Button size="sm" variant="secondary" :loading="isRefreshingInstallations" :disabled="isSavingWebhook || isRotatingWebhookSecret || isUpdating || isRevokingInstallation" @click="refreshInstallations">Обновить установки</Button>
 </div>
 <section :id="'bot-panel-overview'" role="tabpanel" aria-labelledby="bot-tab-overview" v-show="activeTab === 'overview'" class="bot-tab-panel">
 <div v-if="!credentials.length || !activeInstallations" class="setup-guide" role="note">
@@ -144,7 +145,7 @@
   <Card id="bot-scopes" class="section-card overview-info-card">
     <div class="section-header">
       <h2 class="section-title"><AppIcon name="shield-check" :size="24" /> Разрешения приложения</h2>
-      <p class="section-desc">Определяют доступ бота к возможностям EchoTalk.</p>
+      <p class="section-desc">Верхний предел scopes приложения; фактический доступ зависит от установки, токена и RBAC.</p>
     </div>
     <div class="tags-list">
       <Badge v-for="scope in allowedScopes" :key="scope" variant="info" size="sm">
@@ -167,7 +168,7 @@
       </Badge>
       <span v-if="isLoadingWebhook" class="empty-tags">Загрузка подписок…</span>
       <span v-else-if="!savedSubscribedEvents.length" class="empty-tags">
-        {{ selectedWebhookInstallation ? 'Для этого сервера подписки не настроены' : 'Выберите установку бота' }}
+        {{ !selectedWebhookInstallation ? 'Выберите установку бота' : !installationWebhook ? 'Подписки не загружены' : 'Для этого сервера подписки не настроены' }}
       </span>
     </div>
     <button type="button" class="text-link" @click="selectTab('subscriptions')">
@@ -481,7 +482,8 @@
           v-for="installation in visibleInstallations"
           :key="installation.id"
           :installation="installation"
-          :busy="isRevokingInstallation"
+          :app-scopes="bot?.scopes"
+          :busy="!installationsVerified || isRevokingInstallation || isRefreshingInstallations || isSavingWebhook || isRotatingWebhookSecret || isUpdating"
           @configure="handleConfigureInstallation"
           @revoke="requestRevokeInstallation"
         />
@@ -511,11 +513,13 @@
     <h2 class="section-title"><AppIcon name="plug-zap" :size="24" /> Подключение бота</h2>
     <p class="section-desc">Настройте способ доставки событий и адрес обработки команд для выбранной установки.</p>
   </div>
-  <div v-if="!selectedWebhookInstallation" class="empty-urls">Выберите активную установку бота.</div>
+  <div v-if="!selectedWebhookInstallation" class="empty-urls">{{ installationsVerified ? 'Выберите активную установку бота.' : 'Обновите список установок.' }} <Button v-if="!installationsVerified" size="sm" variant="secondary" :loading="isRefreshingInstallations" @click="refreshInstallations">Обновить</Button></div>
   <div v-else-if="isLoadingWebhook" class="empty-urls">Загрузка настроек…</div>
   <div v-else-if="webhookLoadError" class="config-load-error" role="alert">
     {{ webhookLoadError }} <Button variant="secondary" size="sm" @click="loadInstallationWebhook">Повторить</Button>
   </div>
+  <div v-else-if="isSavingWebhook" class="empty-urls">Сохранение настроек…</div>
+  <div v-else-if="!installationWebhook" class="empty-urls">Настройки не загружены. <Button variant="secondary" size="sm" @click="loadInstallationWebhook">Загрузить</Button></div>
   <div v-else class="connection-form">
     <div class="settings-group">
       <h3>Способ доставки</h3>
@@ -581,7 +585,7 @@
     </div>
     <p class="settings-save-hint">При сохранении подключения также сохраняются текущие подписки выбранной установки.</p>
     <div class="settings-actions">
-      <Button variant="primary" :loading="isSavingWebhook" @click="handleSaveWebhook">Сохранить подключение</Button>
+      <Button variant="primary" :loading="isSavingWebhook" :disabled="!installationScopesKnown || isRotatingWebhookSecret || isUpdating || isRefreshingInstallations" @click="handleSaveWebhook">Сохранить подключение</Button>
       <Button v-if="isWebhookTransport && webhookForm.enabled" variant="secondary" :loading="isRotatingWebhookSecret" @click="requestRotateWebhookSecret">Сменить секрет Webhook</Button>
     </div>
     <div
@@ -624,13 +628,22 @@
     <h2 class="section-title"><AppIcon name="list-checks" :size="24" /> Подписки на события</h2>
     <p class="section-desc">Отметьте события, которые бот должен получать после установки на сервер. Доступность зависит от разрешений установки.</p>
   </div>
-  <div v-if="!selectedWebhookInstallation" class="empty-urls">Выберите активную установку бота.</div>
+  <div v-if="!selectedWebhookInstallation" class="empty-urls">{{ installationsVerified ? 'Выберите активную установку бота.' : 'Обновите список установок.' }} <Button v-if="!installationsVerified" size="sm" variant="secondary" :loading="isRefreshingInstallations" @click="refreshInstallations">Обновить</Button></div>
   <div v-else-if="isLoadingWebhook" class="empty-urls">Загрузка подписок…</div>
   <div v-else-if="webhookLoadError" class="config-load-error" role="alert">
     {{ webhookLoadError }} <Button variant="secondary" size="sm" @click="loadInstallationWebhook">Повторить</Button>
   </div>
+  <div v-else-if="isSavingWebhook" class="empty-urls">Сохранение настроек…</div>
+  <div v-else-if="!installationWebhook" class="empty-urls">Настройки не загружены. <Button variant="secondary" size="sm" @click="loadInstallationWebhook">Загрузить</Button></div>
   <div v-else class="subscription-form">
-    <p v-if="!installationScopesKnown" class="scope-warning">Сервер не передал права конкретной установки. События отображаются по разрешениям приложения; окончательная проверка выполняется при сохранении.</p>
+    <p v-if="!installationScopesKnown" class="scope-warning">Не удалось подтвердить scopes установки и приложения или каталог событий. Выбор событий недоступен до обновления данных.</p>
+    <div v-if="unavailableSubscribedEvents.length" class="scope-warning" role="status">
+      <p>Эти сохранённые подписки больше недоступны. Удалите их явно перед сохранением.</p>
+      <div v-for="type in unavailableSubscribedEvents" :key="type" class="settings-actions">
+        <code>{{ type }}</code>
+        <Button size="sm" variant="secondary" @click="removeUnavailableSubscription(type)">Удалить из подписок</Button>
+      </div>
+    </div>
     <div
                       class="form-group"
                       :class="{ 'is-disabled-block': deliveryMode === 'disabled' }"
@@ -690,13 +703,13 @@
                     </div>
     <div class="settings-actions">
       <span class="selected-count">Выбрано: {{ webhookForm.subscribed_events.length }}</span>
-      <Button variant="primary" :loading="isSavingWebhook" @click="handleSaveWebhook">Сохранить подписки</Button>
+      <Button variant="primary" :loading="isSavingWebhook" :disabled="!installationScopesKnown || isRotatingWebhookSecret || isUpdating || isRefreshingInstallations" @click="handleSaveWebhook">Сохранить подписки</Button>
     </div>
   </div>
 </Card>
 </section>
 <section :id="'bot-panel-journal'" role="tabpanel" aria-labelledby="bot-tab-journal" v-show="activeTab === 'journal'" class="bot-tab-panel">
-<Card v-if="selectedWebhookInstallationId" id="bot-replay" class="section-card replay-card">
+<Card v-if="selectedWebhookInstallation" id="bot-replay" class="section-card replay-card">
               <div class="section-header replay-header">
                 <div>
                   <h2 class="section-title"><AppIcon name="scroll-text" :size="24" /> Журнал событий</h2>
@@ -718,7 +731,7 @@
               <div class="replay-toolbar">
                 <div class="form-group replay-input">
                   <label>После номера (after_seq)</label>
-                  <input v-model.number="replayAfterSeq" class="form-input ui-control" type="number" min="0" />
+                  <input v-model.number="replayAfterSeq" class="form-input ui-control" type="number" min="0" step="1" :max="Number.MAX_SAFE_INTEGER" :disabled="isLoadingReplayEvents" @input="clearReplayFilter" />
                 </div>
 
                 <div class="form-group replay-input">
@@ -729,6 +742,9 @@
                     type="number"
                     min="1"
                     max="200"
+                    step="1"
+                    :disabled="isLoadingReplayEvents"
+                    @input="clearReplayFilter"
                   />
                 </div>
 
@@ -736,6 +752,7 @@
                   <Button
                     variant="primary"
                     :loading="isLoadingReplayEvents"
+                    :disabled="isSavingWebhook || isRefreshingInstallations || isUpdating || isRevokingInstallation"
                     @click="loadReplayEvents"
                   >
                     Запросить события
@@ -745,6 +762,7 @@
                     v-if="hasMoreReplayEvents"
                     variant="secondary"
                     :loading="isLoadingReplayEvents"
+                    :disabled="isSavingWebhook || isRefreshingInstallations || isUpdating || isRevokingInstallation"
                     @click="loadNextReplayEvents"
                   >
                     Следующая пачка
@@ -752,7 +770,7 @@
                 </div>
               </div>
 
-              <div v-if="replayEvents.length > 0" class="replay-meta-line">
+              <div v-if="replayMeta" class="replay-meta-line">
                 <span
                   >Загружено: <strong>{{ replayEvents.length }}</strong></span
                 >
@@ -765,6 +783,8 @@
                 Загрузка событий...
               </div>
 
+              <div v-else-if="replayError" class="config-load-error" role="alert">{{ replayError }}</div>
+              <div v-else-if="!replayMeta" class="empty-urls replay-empty">Запросите события выбранной установки</div>
               <div v-else-if="replayEvents.length === 0" class="empty-urls replay-empty">
                 События не найдены
               </div>
@@ -830,10 +850,10 @@
     <h2 class="section-title"><AppIcon name="link-2" :size="24" /> Доставки Webhook</h2>
     <p class="section-desc">Последние HTTP-отправки и повторные попытки доставки.</p>
   </div>
-  <div v-if="!selectedWebhookInstallation" class="empty-urls">Выберите активную установку бота.</div>
+  <div v-if="!selectedWebhookInstallation" class="empty-urls">{{ installationsVerified ? 'Выберите активную установку бота.' : 'Обновите список установок.' }} <Button v-if="!installationsVerified" size="sm" variant="secondary" :loading="isRefreshingInstallations" @click="refreshInstallations">Обновить</Button></div>
   <template v-else>
     <p v-if="installationWebhook && (!installationWebhook.enabled || installationWebhook.event_delivery !== 'webhook')" class="delivery-history-note">Webhook сейчас не используется. История предыдущих HTTP-доставок остаётся доступной.</p>
-    <div class="journal-controls"><span>Последние 20 доставок</span><Button variant="secondary" size="sm" :loading="isLoadingDeliveries" @click="loadInstallationDeliveries"><AppIcon name="activity" :size="18" /> Обновить</Button></div>
+    <div class="journal-controls"><span>Последние 20 доставок</span><Button variant="secondary" size="sm" :loading="isLoadingDeliveries" :disabled="isSavingWebhook || isRefreshingInstallations || isUpdating || isRevokingInstallation" @click="loadInstallationDeliveries"><AppIcon name="activity" :size="18" /> Обновить</Button></div>
     <div class="deliveries-block">
                       <h4>Последние доставки</h4>
 
@@ -841,6 +861,7 @@
 
                       <div v-else-if="deliveriesLoadError" class="config-load-error" role="alert">{{ deliveriesLoadError }} <Button variant="secondary" size="sm" @click="loadInstallationDeliveries">Повторить</Button></div>
 
+                      <div v-else-if="isSavingWebhook" class="empty-urls">Обновление настроек доставки…</div>
                       <div v-else-if="installationDeliveries.length === 0" class="empty-urls">
                         Пока нет доставок
                       </div>
@@ -938,9 +959,6 @@
                                   {{ attempt.error_text }}
                                 </div>
 
-                                <div v-if="attempt.response_body_excerpt" class="attempt-body">
-                                  {{ attempt.response_body_excerpt }}
-                                </div>
                               </div>
                             </div>
                           </div>
@@ -951,16 +969,16 @@
 </Card>
 </section>
 <section :id="'bot-panel-diagnostics'" role="tabpanel" aria-labelledby="bot-tab-diagnostics" v-show="activeTab === 'diagnostics'" class="bot-tab-panel">
-<div v-if="!selectedWebhookInstallation" class="empty-urls">Выберите активную установку бота.</div>
+<div v-if="!selectedWebhookInstallation" class="empty-urls">{{ installationsVerified ? 'Выберите активную установку бота.' : 'Обновите список установок.' }} <Button v-if="!installationsVerified" size="sm" variant="secondary" :loading="isRefreshingInstallations" @click="refreshInstallations">Обновить</Button></div>
 <div v-else id="bot-protection" class="bot-diagnostics">
               <h2 class="section-title"><AppIcon name="shield-check" :size="24" /> Защита и диагностика установки</h2>
               <p class="section-desc">
                 Состояние соединения и лимиты показаны для выбранного сервера. Нажмите «Обновить», чтобы получить актуальные данные.
               </p>
-              <div class="diagnostics-panels">
+              <div v-if="!isSavingWebhook && !isUpdating && !isRefreshingInstallations && !isRevokingInstallation" :key="diagnosticRevision" class="diagnostics-panels">
               <GatewayStatusCard
                 :installation-id="Number(selectedWebhookInstallationId)"
-                :transport-active="deliveryMode === 'websocket'"
+                :transport-active="installationWebhook ? installationWebhook.enabled && installationWebhook.event_delivery === 'websocket' : null"
               />
               <RuntimeProtectionCard
                 :installation-id="Number(selectedWebhookInstallationId)"
@@ -1078,10 +1096,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useSessionView } from '@/composables/useSessionView'
 import { useBotsStore } from '@/stores/bots'
 import { useToastStore } from '@/stores/toast'
+import { errorMessage } from '@/utils/errorMessage'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
 import Badge from '@/components/ui/Badge.vue'
@@ -1098,8 +1118,9 @@ import BotReadmeEditor from '@/components/bots/BotReadmeEditor.vue'
 import { MAX_BOT_README_BYTES, readmeByteLength } from '@/utils/botReadme'
 import { scopeTitle } from '@/utils/botScopeCatalog'
 import { botEventTitle } from '@/utils/botEventCatalog'
-import { filterSelectableEvents, showDeliveryRetryTime } from '@/utils/webhookDelivery'
-import type { BotApp, BotCredential } from '@/types'
+import { filterSelectableEvents, showDeliveryRetryTime, scopeListKnown } from '@/utils/webhookDelivery'
+import { createInstallationRequests, replayQuery } from '@/utils/installationRequests'
+import type { BotApp, BotCredential, UpdateBotPayload } from '@/types'
 import {
   type BotEventDeliveryAttempt,
   type BotEventDelivery,
@@ -1107,16 +1128,20 @@ import {
   type BotCommand,
   type InstallationWebhookConfig,
   type BotReplayEvent,
+  type InstallationEventsMeta,
 } from '@/api/bots.ts'
 
 const route = useRoute()
 const router = useRouter()
 const botsStore = useBotsStore()
 const toastStore = useToastStore()
+const isCurrentView = useSessionView()
 
 const selectedInstallationId = ref<string>('')
 
 const selectedWebhookInstallationId = ref<string>('')
+const installationsVerified = ref(false)
+const diagnosticRevision = ref(0)
 const installationWebhook = ref<InstallationWebhookConfig | null>(null)
 const installationDeliveries = ref<BotEventDelivery[]>([])
 const deliveryAttempts = ref<Record<string, BotEventDeliveryAttempt[]>>({})
@@ -1143,6 +1168,8 @@ const replayEvents = ref<BotReplayEvent[]>([])
 const replayAfterSeq = ref<number>(0)
 const replayLimit = ref<number>(50)
 const isLoadingReplayEvents = ref(false)
+const replayMeta = ref<InstallationEventsMeta | null>(null)
+const replayError = ref<string | null>(null)
 
 const eventSearchQuery = ref('')
 
@@ -1184,19 +1211,29 @@ const isWebhookTransport = computed(() => webhookForm.value.event_delivery === '
 
 const selectedWebhookInstallation = computed(() => {
   return (
-    installations.value.find((i) => String(i.id) === String(selectedWebhookInstallationId.value)) ||
+    installationsVerified.value && installations.value.find((i) => i.status === 'active' && String(i.id) === String(selectedWebhookInstallationId.value)) ||
     null
   )
 })
 
 const installationScopesKnown = computed(() =>
-  Array.isArray(selectedWebhookInstallation.value?.granted_scopes),
+  scopeListKnown(selectedWebhookInstallation.value?.granted_scopes) && scopeListKnown(bot.value?.scopes) && Array.isArray(bot.value?.available_events),
 )
 const selectableEvents = computed(() => filterSelectableEvents(
   bot.value?.available_events ?? [],
   selectedWebhookInstallation.value?.granted_scopes,
-  bot.value?.scopes ?? [],
+  bot.value?.scopes,
 ))
+
+const unavailableSubscribedEvents = computed(() => {
+  if (!installationScopesKnown.value) return []
+  const allowed = new Set(selectableEvents.value.map(event => event.type))
+  return webhookForm.value.subscribed_events.filter(type => !allowed.has(type))
+})
+const removeUnavailableSubscription = (type: string) => {
+  if (!installationScopesKnown.value || !unavailableSubscribedEvents.value.includes(type)) return
+  webhookForm.value.subscribed_events = webhookForm.value.subscribed_events.filter(event => event !== type)
+}
 
 const activeInstallationsList = computed(() => {
   return installations.value.filter((i) => i.status === 'active')
@@ -1284,7 +1321,7 @@ const statusBadgeVariant = computed(() => {
 const statusLabel = computed(() => {
   switch (bot.value?.status) {
     case 'active':
-      return bot.value?.is_public ? 'Публичный' : 'Активный'
+      return 'Активный'
     case 'draft':
       return 'Черновик'
     case 'inactive':
@@ -1305,6 +1342,7 @@ watch(() => bot.value?.id, () => {
 })
 
 const saveReadme = async () => {
+  if (!isCurrentView()) return
   if (!bot.value || isSavingReadme.value || readmeDraft.value === (bot.value.readme_md ?? '')) return
   if (readmeByteLength(readmeDraft.value) > MAX_BOT_README_BYTES) {
     toastStore.error('README превышает допустимый размер 64 КБ')
@@ -1314,13 +1352,16 @@ const saveReadme = async () => {
   const value = readmeDraft.value
   const requestedBotId = botId.value
   try {
-    await botsStore.updateBot(requestedBotId, { readme_md: value })
+    const details = await botsStore.updateBot(requestedBotId, { readme_md: value })
+    if (!isCurrentView()) return
     if (bot.value && String(bot.value.id) === requestedBotId) {
-      bot.value = { ...bot.value, readme_md: value }
+      bot.value = details
+      if (readmeDraft.value === value) readmeDraft.value = details.readme_md ?? ''
       toastStore.success('README сохранён')
     }
-  } catch (err: any) {
-    toastStore.error(err.message || 'Не удалось сохранить README')
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error(errorMessage(err, 'Не удалось сохранить README'))
   } finally {
     isSavingReadme.value = false
   }
@@ -1363,6 +1404,7 @@ const pendingOAuthStartRemoval = ref(false)
 const isSavingOAuthStart = ref(false)
 
 const saveOAuthStart = async (url: string): Promise<boolean> => {
+  if (!isCurrentView()) return false
   if (isSavingOAuthStart.value) return false
   if (url === (bot.value?.oauth_start_url ?? '')) {
     showOAuthStartModal.value = false
@@ -1370,8 +1412,8 @@ const saveOAuthStart = async (url: string): Promise<boolean> => {
   }
   isSavingOAuthStart.value = true
   try {
-    await botsStore.updateBot(botId.value, { oauth_start_url: url })
-    const details = await botsStore.fetchBotDetails(botId.value)
+    const details = await botsStore.updateBot(botId.value, { oauth_start_url: url })
+    if (!isCurrentView()) return false
     if (!details || (details.oauth_start_url ?? '') !== url) {
       throw new Error('Не удалось проверить сохранённый URL')
     }
@@ -1380,6 +1422,7 @@ const saveOAuthStart = async (url: string): Promise<boolean> => {
     toastStore.success(url ? 'OAuth Start URL сохранён' : 'OAuth Start URL удалён')
     return true
   } catch (err: unknown) {
+    if (!isCurrentView()) return false
     toastStore.error(err instanceof Error ? err.message : 'Не удалось сохранить OAuth Start URL')
     return false
   } finally {
@@ -1388,22 +1431,25 @@ const saveOAuthStart = async (url: string): Promise<boolean> => {
 }
 
 const removeOAuthStart = async () => {
+  if (!isCurrentView()) return
   if (await saveOAuthStart('')) pendingOAuthStartRemoval.value = false
 }
 
 const saveRedirectURIs = async (uris: string[]): Promise<boolean> => {
+  if (!isCurrentView()) return false
   if (isSavingRedirectURIs.value) return false
   isSavingRedirectURIs.value = true
   try {
     // Update uses PUT with an optional list; the remaining bot fields stay unchanged.
-    const updated = await botsStore.updateBot(botId.value, { redirect_uris: uris })
-    const details = await botsStore.fetchBotDetails(botId.value)
+    const details = await botsStore.updateBot(botId.value, { redirect_uris: uris })
+    if (!isCurrentView()) return false
     if (!details) throw new Error('Не удалось загрузить обновлённые адреса')
     bot.value = details
     toastStore.success('Адреса перенаправления сохранены')
-    return !!updated
-  } catch (err: any) {
-    toastStore.error(err.message || 'Не удалось сохранить Redirect URI')
+    return true
+  } catch (err: unknown) {
+    if (!isCurrentView()) return false
+    toastStore.error(errorMessage(err, 'Не удалось сохранить Redirect URI'))
     return false
   } finally {
     isSavingRedirectURIs.value = false
@@ -1411,6 +1457,7 @@ const saveRedirectURIs = async (uris: string[]): Promise<boolean> => {
 }
 
 const addRedirectURI = async (uri: string) => {
+  if (!isCurrentView()) return
   if (redirectURIs.value.includes(uri)) {
     toastStore.error('Этот Redirect URI уже зарегистрирован')
     return
@@ -1419,6 +1466,7 @@ const addRedirectURI = async (uri: string) => {
 }
 
 const removeRedirectURI = async (uri: string) => {
+  if (!isCurrentView()) return
   const remaining = redirectURIs.value.filter((item) => item !== uri)
   if (await saveRedirectURIs(remaining)) pendingRedirectURIToRemove.value = null
 }
@@ -1479,74 +1527,107 @@ const deliveryMode = computed<DeliveryMode>({
   },
 })
 
-const loadInstallationWebhook = async () => {
-  if (!selectedWebhookInstallationId.value) {
-    installationWebhook.value = null
-    installationDeliveries.value = []
-    deliveryAttempts.value = {}
-    expandedDeliveryId.value = null
-    webhookForm.value = createDefaultWebhookForm()
-    return
-  }
-
-  const requestedInstallationId = selectedWebhookInstallationId.value
+// A scope/installation boundary invalidates all pending reads, including A → B → A.
+const installationRequests = createInstallationRequests(() =>
+  isCurrentView() && selectedWebhookInstallation.value ? selectedWebhookInstallationId.value : null,
+)
+const clearDeliveryAttempts = () => {
+  installationRequests.begin('attempts')
+  deliveryAttempts.value = {}
+  attemptLoadErrors.value = {}
+  expandedDeliveryId.value = null
+  loadingAttemptId.value = null
+}
+const clearReplay = () => {
+  replayEvents.value = []
+  replayMeta.value = null
+  replayError.value = null
+  isLoadingReplayEvents.value = false
+}
+const resetInstallationContext = () => {
+  installationRequests.invalidate()
+  diagnosticRevision.value++
+  installationWebhook.value = null
+  webhookForm.value = createDefaultWebhookForm()
   webhookLoadError.value = null
+  installationDeliveries.value = []
+  deliveriesLoadError.value = null
+  revealedWebhookSecret.value = null
+  showRotateWebhookSecretDialog.value = false
+  rotationAcknowledged.value = false
+  isLoadingWebhook.value = false
+  isLoadingDeliveries.value = false
+  clearDeliveryAttempts()
+  clearReplay()
+  replayAfterSeq.value = 0
+}
+// Even a detail refresh for the same installation can change its authorization ceiling.
+const scopeContext = computed(() => JSON.stringify([
+  bot.value?.status, bot.value?.scopes, selectedWebhookInstallationId.value,
+  selectedWebhookInstallation.value?.status, selectedWebhookInstallation.value?.granted_scopes,
+  selectedWebhookInstallation.value?.event_delivery, installationsVerified.value,
+]))
+watch(scopeContext, resetInstallationContext, { flush: 'sync' })
+
+const loadInstallationWebhook = async () => {
+  if (!isCurrentView() || !selectedWebhookInstallation.value) return
+  const requestedInstallationId = selectedWebhookInstallationId.value
+  const ticket = installationRequests.begin('webhook')
+  webhookLoadError.value = null
+  installationWebhook.value = null
+  revealedWebhookSecret.value = null
   isLoadingWebhook.value = true
   try {
     const data = await botsStore.fetchInstallationWebhook(requestedInstallationId)
-    if (requestedInstallationId !== selectedWebhookInstallationId.value) return
-    if (!data) throw new Error('Сервер не вернул настройки подключения')
+    if (!installationRequests.current(ticket)) return
+    if (typeof data.enabled !== 'boolean' || !['webhook', 'websocket'].includes(data.event_delivery) ||
+      typeof data.webhook_url !== 'string' || typeof data.command_base_url !== 'string' ||
+      (data.subscribed_events !== null && !scopeListKnown(data.subscribed_events))) {
+      throw new Error('Некорректные настройки подключения')
+    }
     installationWebhook.value = data
-
     webhookForm.value = {
-      enabled: !!data?.enabled,
-      webhook_url: data?.webhook_url || '',
-      command_base_url: data?.command_base_url || '',
-      subscribed_events: Array.isArray(data?.subscribed_events) ? [...data.subscribed_events] : [],
-      event_delivery: data?.event_delivery === 'websocket' ? 'websocket' : 'webhook',
+      enabled: data.enabled,
+      webhook_url: data.webhook_url,
+      command_base_url: data.command_base_url,
+      subscribed_events: data.subscribed_events ? [...data.subscribed_events] : [],
+      event_delivery: data.event_delivery,
     }
-  } catch (err: any) {
-    if (requestedInstallationId === selectedWebhookInstallationId.value) {
-      webhookLoadError.value = err.message || 'Не удалось загрузить настройки подключения'
-      installationWebhook.value = null
-    }
+  } catch (err: unknown) {
+    if (!installationRequests.current(ticket)) return
+    webhookLoadError.value = errorMessage(err, 'Не удалось загрузить настройки подключения')
+    installationWebhook.value = null
   } finally {
-    if (requestedInstallationId === selectedWebhookInstallationId.value) {
-      isLoadingWebhook.value = false
-    }
+    if (installationRequests.current(ticket)) isLoadingWebhook.value = false
   }
 }
 
 const loadInstallationDeliveries = async () => {
-  if (!selectedWebhookInstallationId.value) {
-    installationDeliveries.value = []
-    return
-  }
-
+  if (!isCurrentView() || !selectedWebhookInstallation.value) return
   const requestedInstallationId = selectedWebhookInstallationId.value
+  const ticket = installationRequests.begin('deliveries')
   deliveriesLoadError.value = null
+  installationDeliveries.value = []
+  clearDeliveryAttempts()
   isLoadingDeliveries.value = true
   try {
     const rows = await botsStore.fetchInstallationDeliveries(requestedInstallationId, 20)
-    if (requestedInstallationId !== selectedWebhookInstallationId.value) return
-    installationDeliveries.value = rows || []
-    expandedDeliveryId.value = null
-    deliveryAttempts.value = {}
-    attemptLoadErrors.value = {}
-  } catch (err: any) {
-    if (requestedInstallationId === selectedWebhookInstallationId.value) {
-      deliveriesLoadError.value = err.message || 'Не удалось загрузить доставки'
-    }
+    if (!installationRequests.current(ticket)) return
+    installationDeliveries.value = rows
+  } catch (err: unknown) {
+    if (!installationRequests.current(ticket)) return
+    deliveriesLoadError.value = errorMessage(err, 'Не удалось загрузить доставки')
   } finally {
-    if (requestedInstallationId === selectedWebhookInstallationId.value) {
-      isLoadingDeliveries.value = false
-    }
+    if (installationRequests.current(ticket)) isLoadingDeliveries.value = false
   }
 }
 
 const toggleDeliveryAttempts = async (deliveryId: string) => {
+  if (!isCurrentView() || !selectedWebhookInstallation.value ||
+      !installationDeliveries.value.some(row => row.id === deliveryId)) return
   const installationId = selectedWebhookInstallationId.value
-  if (!installationId) return
+  const ticket = installationRequests.begin('attempts')
+  loadingAttemptId.value = null
   if (expandedDeliveryId.value === deliveryId) {
     expandedDeliveryId.value = null
     return
@@ -1557,13 +1638,13 @@ const toggleDeliveryAttempts = async (deliveryId: string) => {
   delete attemptLoadErrors.value[deliveryId]
   try {
     const attempts = await botsStore.fetchDeliveryAttempts(installationId, deliveryId)
-    if (installationId !== selectedWebhookInstallationId.value) return
+    if (!installationRequests.current(ticket)) return
     deliveryAttempts.value = { ...deliveryAttempts.value, [deliveryId]: attempts }
-  } catch (err: any) {
-    if (installationId !== selectedWebhookInstallationId.value) return
-    attemptLoadErrors.value = { ...attemptLoadErrors.value, [deliveryId]: err.message || 'Не удалось загрузить попытки' }
+  } catch (err: unknown) {
+    if (!installationRequests.current(ticket)) return
+    attemptLoadErrors.value = { ...attemptLoadErrors.value, [deliveryId]: errorMessage(err, 'Не удалось загрузить попытки') }
   } finally {
-    if (loadingAttemptId.value === deliveryId) loadingAttemptId.value = null
+    if (installationRequests.current(ticket)) loadingAttemptId.value = null
   }
 }
 const retryDeliveryAttempts = (deliveryId: string) => {
@@ -1573,71 +1654,62 @@ const retryDeliveryAttempts = (deliveryId: string) => {
 }
 
 const handleSelectWebhookInstallation = async () => {
-  installationWebhook.value = null
-  webhookForm.value = createDefaultWebhookForm()
-  installationDeliveries.value = []
-  revealedWebhookSecret.value = null
-  showRotateWebhookSecretDialog.value = false
-  rotationAcknowledged.value = false
-  deliveryAttempts.value = {}
-  attemptLoadErrors.value = {}
-  deliveriesLoadError.value = null
-  loadingAttemptId.value = null
-  expandedDeliveryId.value = null
-  replayEvents.value = []
-  replayAfterSeq.value = 0
-  await loadInstallationWebhook()
-  await loadInstallationDeliveries()
+  if (!isCurrentView()) return
+  resetInstallationContext()
+  if (!selectedWebhookInstallation.value) return
+  await Promise.all([loadInstallationWebhook(), loadInstallationDeliveries()])
 }
 
 const handleSaveWebhook = async () => {
+  if (!isCurrentView() || !selectedWebhookInstallation.value || isRefreshingInstallations.value || isUpdating.value) return
   const installationId = selectedWebhookInstallationId.value
-  if (!installationId) {
-    toastStore.error('Сначала выберите установку')
+  if (isSavingWebhook.value || isRotatingWebhookSecret.value || isLoadingWebhook.value || webhookLoadError.value || !installationWebhook.value) return
+  // PUT replaces configuration: never write when current grants are unknown.
+  if (!installationScopesKnown.value) {
+    toastStore.error('Не удалось подтвердить разрешения установки. Обновите данные.')
     return
   }
-  if (isSavingWebhook.value || isLoadingWebhook.value || webhookLoadError.value || !installationWebhook.value) return
-
-  // Never discard subscribed events because backend omitted installation grants.
-  if (installationScopesKnown.value) {
-    const allowedTypes = new Set(selectableEvents.value.map(event => event.type))
-    const unavailable = webhookForm.value.subscribed_events.filter(type => !allowedTypes.has(type))
-    if (unavailable.length) {
-      toastStore.error('Часть событий недоступна для установки. Проверьте разрешения перед сохранением.')
-      return
-    }
+  if (unavailableSubscribedEvents.value.length) {
+    toastStore.error('Часть событий недоступна для установки. Проверьте разрешения перед сохранением.')
+    return
+  }
+  if (webhookForm.value.enabled && !webhookForm.value.subscribed_events.length) {
+    toastStore.error('Выберите хотя бы одно событие для включения доставки')
+    return
   }
   if (webhookForm.value.enabled && webhookForm.value.event_delivery === 'webhook' && !webhookForm.value.webhook_url.trim()) {
     toastStore.error('Для Webhook укажите адрес обработчика')
     return
   }
-
+  const payload = {
+    webhook_url: webhookForm.value.enabled && webhookForm.value.event_delivery === 'webhook'
+      ? webhookForm.value.webhook_url.trim() : '',
+    command_base_url: webhookForm.value.command_base_url.trim(),
+    event_delivery: webhookForm.value.event_delivery,
+    subscribed_events: [...webhookForm.value.subscribed_events],
+    enabled: webhookForm.value.enabled,
+  }
   isSavingWebhook.value = true
+  resetInstallationContext()
+  const ticket = installationRequests.begin('save')
   try {
-    const payload = {
-      webhook_url: webhookForm.value.enabled && webhookForm.value.event_delivery === 'webhook'
-        ? webhookForm.value.webhook_url.trim() : '',
-      command_base_url: webhookForm.value.command_base_url.trim(),
-      event_delivery: webhookForm.value.event_delivery,
-      subscribed_events: [...webhookForm.value.subscribed_events],
-      enabled: webhookForm.value.enabled,
-    }
     await botsStore.updateInstallationWebhook(installationId, payload)
-    if (installationId !== selectedWebhookInstallationId.value) return
-    await loadInstallationWebhook()
-    await loadInstallationDeliveries()
+    if (!installationRequests.current(ticket)) return
     toastStore.success(payload.enabled
       ? `Настройки доставки сохранены (${payload.event_delivery === 'websocket' ? 'WebSocket Gateway' : 'Webhook'})`
       : 'Доставка событий отключена')
-  } catch (err: any) {
-    toastStore.error(err.message || 'Не удалось сохранить настройки доставки')
+  } catch (err: unknown) {
+    if (!installationRequests.current(ticket)) return
+    toastStore.error(errorMessage(err, 'Не удалось сохранить настройки доставки'))
   } finally {
+    // Re-read canonical configuration even after a timeout: PUT may already have committed.
+    if (installationRequests.current(ticket)) await handleSelectWebhookInstallation()
     isSavingWebhook.value = false
   }
 }
 
 const requestRotateWebhookSecret = () => {
-  if (!selectedWebhookInstallationId.value || isRotatingWebhookSecret.value) return
+  if (!selectedWebhookInstallation.value || !installationWebhook.value || isSavingWebhook.value || isRotatingWebhookSecret.value || isRefreshingInstallations.value || isUpdating.value || isRevokingInstallation.value) return
   rotationAcknowledged.value = false
   showRotateWebhookSecretDialog.value = true
 }
@@ -1648,31 +1720,38 @@ const closeRotateWebhookSecretDialog = () => {
 }
 
 const handleRotateWebhookSecret = async () => {
+  if (!isCurrentView()) return
   const installationId = selectedWebhookInstallationId.value
-  if (!installationId || !showRotateWebhookSecretDialog.value || !rotationAcknowledged.value || isRotatingWebhookSecret.value) return
+  if (!selectedWebhookInstallation.value || !installationWebhook.value || isSavingWebhook.value || !installationId || !showRotateWebhookSecretDialog.value || !rotationAcknowledged.value || isRotatingWebhookSecret.value) return
   isRotatingWebhookSecret.value = true
+  const ticket = installationRequests.begin('rotate')
   try {
     const secret = await botsStore.rotateInstallationWebhookSecret(installationId)
+    if (!installationRequests.current(ticket)) return
     if (!secret) throw new Error('Сервер не вернул новый секрет')
-    if (installationId !== selectedWebhookInstallationId.value) return
     revealedWebhookSecret.value = secret
     showRotateWebhookSecretDialog.value = false
     rotationAcknowledged.value = false
     toastStore.success('Webhook Secret заменён. Сохраните его сейчас.')
-  } catch (err: any) {
-    toastStore.error(err.message || 'Не удалось заменить Webhook Secret')
+  } catch (err: unknown) {
+    if (!installationRequests.current(ticket)) return
+    toastStore.error(errorMessage(err, 'Не удалось заменить Webhook Secret'))
   } finally {
     isRotatingWebhookSecret.value = false
   }
 }
 
 const loadBot = async () => {
+  if (!isCurrentView()) return
+  installationsVerified.value = false
+  resetInstallationContext()
   isLoading.value = true
   error.value = null
 
   try {
     // Load bot details
     const botData = await botsStore.fetchBotDetails(botId.value)
+    if (!isCurrentView()) return
     if (botData) {
       bot.value = botData
     } else {
@@ -1682,43 +1761,58 @@ const loadBot = async () => {
 
     // Load credentials
     const credsData = await botsStore.fetchBotCredentials(botId.value)
+    if (!isCurrentView()) return
     credentials.value = credsData || []
 
     // Load installations
     const instData = await botsStore.fetchBotInstallations(botId.value)
+    if (!isCurrentView()) return
     installations.value = instData || []
 
     const commandsData = await botsStore.fetchBotCommands(botId.value)
+    if (!isCurrentView()) return
     commands.value = commandsData || []
 
     if (!(instData || []).some((i) => i.status === 'active' && String(i.id) === String(selectedWebhookInstallationId.value))) {
       const firstActiveInstallation = (instData || []).find((i) => i.status === 'active')
       selectedWebhookInstallationId.value = firstActiveInstallation ? String(firstActiveInstallation.id) : ''
-      await handleSelectWebhookInstallation()
     }
-  } catch (err: any) {
-    error.value = err.message || 'Ошибка загрузки данных'
+    installationsVerified.value = true
+    await handleSelectWebhookInstallation()
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    error.value = errorMessage(err, 'Ошибка загрузки данных')
     toastStore.error('Не удалось загрузить данные бота')
   } finally {
     isLoading.value = false
   }
 }
 
-const handleUpdateBot = async (updates: Partial<BotApp>) => {
+const handleUpdateBot = async (updates: UpdateBotPayload) => {
+  if (!isCurrentView() || isUpdating.value || isRefreshingInstallations.value || isSavingWebhook.value || isRotatingWebhookSecret.value || isRevokingInstallation.value) return
   isUpdating.value = true
+  const affectsRuntime = updates.scopes !== undefined || updates.status !== undefined
+  if (affectsRuntime) {
+    installationsVerified.value = false
+    resetInstallationContext()
+  }
   try {
-    await botsStore.updateBot(botId.value, updates)
-    bot.value = { ...bot.value!, ...updates }
+    const details = await botsStore.updateBot(botId.value, updates)
+    if (!isCurrentView()) return
+    bot.value = details
     toastStore.success('Бот успешно обновлен')
     showEditModal.value = false
-  } catch (err: any) {
-    toastStore.error('Ошибка обновления: ' + err.message)
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error('Ошибка обновления: ' + errorMessage(err))
   } finally {
     isUpdating.value = false
+    if (affectsRuntime && isCurrentView()) await refreshInstallations()
   }
 }
 
 const handleCreateCredential = async () => {
+  if (!isCurrentView()) return
   if (isCreatingCredential.value || !showCreateCredential.value) return
   if (activeCredential.value && !credentialRotationAcknowledged.value) return
 
@@ -1728,6 +1822,7 @@ const handleCreateCredential = async () => {
     const newCred = current
       ? await botsStore.rotateCredentials(botId.value, current.client_id)
       : await botsStore.createCredential(botId.value, 'secret')
+    if (!isCurrentView()) return
 
     // Сохраняем секрет отдельно, чтобы показать один раз
     freshlyCreatedSecret.value = {
@@ -1740,49 +1835,63 @@ const handleCreateCredential = async () => {
     showCreateCredential.value = false
     credentialRotationAcknowledged.value = false
     await loadBot()
+    if (!isCurrentView()) return
     // The secret is revealed once: bring the user directly to the authorization tab.
     selectTab('auth')
 
     toastStore.success('Client Secret создан. Сохраните его сейчас!')
-  } catch (err: any) {
-    toastStore.error('Ошибка сохранения credentials: ' + err.message)
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error('Ошибка сохранения credentials: ' + errorMessage(err))
     // После конфликта не повторяем ротацию автоматически.
     showCreateCredential.value = false
     credentialRotationAcknowledged.value = false
     await loadBot()
+    if (!isCurrentView()) return
   } finally {
     isCreatingCredential.value = false
   }
 }
 
 const refreshInstallations = async () => {
-  if (isRefreshingInstallations.value) return
+  if (!isCurrentView() || isRefreshingInstallations.value || isSavingWebhook.value || isRotatingWebhookSecret.value || isUpdating.value || isRevokingInstallation.value) return
   isRefreshingInstallations.value = true
+  installationsVerified.value = false
+  resetInstallationContext()
   try {
-    installations.value = await botsStore.fetchBotInstallations(botId.value)
+    const details = await botsStore.fetchBotDetails(botId.value)
+    if (!isCurrentView()) return
+    if (!details) throw new Error('Не удалось обновить scopes приложения')
+    bot.value = details
+    const rows = await botsStore.fetchBotInstallations(botId.value)
+    if (!isCurrentView()) return
+    installations.value = rows
     const selectedStillActive = activeInstallationsList.value.some(
       installation => String(installation.id) === String(selectedWebhookInstallationId.value),
     )
     if (!selectedStillActive) {
       const fallback = activeInstallationsList.value[0]
       selectedWebhookInstallationId.value = fallback ? String(fallback.id) : ''
-      await handleSelectWebhookInstallation()
     }
-  } catch (err: any) {
-    toastStore.error('Не удалось обновить установки: ' + (err.message || 'Ошибка сети'))
+    installationsVerified.value = true
+    await handleSelectWebhookInstallation()
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error('Не удалось обновить установки: ' + errorMessage(err, 'Ошибка сети'))
   } finally {
     isRefreshingInstallations.value = false
   }
 }
 
 const handleConfigureInstallation = (installation: BotInstallation) => {
+  if (!installationsVerified.value || isRefreshingInstallations.value || isSavingWebhook.value || isRotatingWebhookSecret.value || isUpdating.value || isRevokingInstallation.value) return
   selectedWebhookInstallationId.value = String(installation.id)
   selectTab('connection')
   void handleSelectWebhookInstallation()
 }
 
 const requestRevokeInstallation = (installation: BotInstallation) => {
-  if (isRevokingInstallation.value || installation.status !== 'active') return
+  if (!installationsVerified.value || isRefreshingInstallations.value || isSavingWebhook.value || isRotatingWebhookSecret.value || isUpdating.value || isRevokingInstallation.value || installation.status !== 'active') return
   pendingRevokeInstallation.value = installation
 }
 
@@ -1792,91 +1901,101 @@ const closeRevokeDialog = () => {
 }
 
 const confirmRevokeInstallation = async () => {
+  if (!isCurrentView()) return
   const installation = pendingRevokeInstallation.value
-  if (!installation || isRevokingInstallation.value) return
+  if (!installation || !installationsVerified.value || !activeInstallationsList.value.some(row => row.id === installation.id) || isRevokingInstallation.value || isRefreshingInstallations.value || isSavingWebhook.value || isRotatingWebhookSecret.value || isUpdating.value) return
   isRevokingInstallation.value = true
+  installationsVerified.value = false
+  resetInstallationContext()
   try {
     await botsStore.revokeInstallation(installation)
+    if (!isCurrentView()) return
     // Keep the row visible as revoked, rather than falsely removing the history.
     installations.value = installations.value.map(item =>
       item.id === installation.id ? { ...item, status: 'revoked' } : item,
     )
     pendingRevokeInstallation.value = null
     toastStore.success('Доступ к серверу отозван')
-    await refreshInstallations()
-  } catch (err: any) {
-    toastStore.error('Ошибка отзыва доступа: ' + (err.message || 'Ошибка сети'))
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error('Ошибка отзыва доступа: ' + (errorMessage(err, 'Ошибка сети')))
   } finally {
     isRevokingInstallation.value = false
+    if (isCurrentView()) await refreshInstallations()
   }
 }
 
 const handleDeleteBot = async () => {
+  if (!isCurrentView()) return
   if (!confirm('Вы уверены? Это действие нельзя отменить. Бот будет удален навсегда.')) {
     return
   }
 
   try {
     await botsStore.deleteBot(botId.value)
+    if (!isCurrentView()) return
     toastStore.success('Бот удален')
     router.push('/bots')
-  } catch (err: any) {
-    toastStore.error('Ошибка удаления: ' + err.message)
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error('Ошибка удаления: ' + errorMessage(err))
   }
 }
 
 const publishBot = async () => {
-  if (!confirm('Опубликовать бота? Он станет доступен в каталоге публичных ботов.')) {
+  if (!isCurrentView() || isPublishing.value) return
+  if (!confirm('Активировать бота? Видимость в каталоге определяется отдельно в настройках.')) {
     return
   }
 
   isPublishing.value = true
   try {
-    await botsStore.publishBot(botId.value)
-    toastStore.success('Бот успешно опубликован и теперь виден в каталоге!')
-  } catch (err: any) {
-    toastStore.error('Ошибка публикации: ' + err.message)
+    const details = await botsStore.publishBot(botId.value)
+    if (!isCurrentView()) return
+    bot.value = details
+    await refreshInstallations()
+    if (!isCurrentView()) return
+    if (details.status !== 'active') throw new Error('Статус бота изменился. Проверьте актуальные настройки.')
+    toastStore.success(details.is_public
+      ? 'Бот активирован и виден в публичном каталоге'
+      : 'Бот активирован. Публичность настраивается отдельно.')
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error('Ошибка активации: ' + errorMessage(err))
   } finally {
     isPublishing.value = false
   }
 }
 
-const hasMoreReplayEvents = computed(() => {
-  if (replayEvents.value.length < replayLimit.value) return false
-
-  const last = replayEvents.value[replayEvents.value.length - 1]
-  return Boolean(last?.seq)
-})
-
-const nextReplayAfterSeq = computed(() => {
-  const last = replayEvents.value[replayEvents.value.length - 1]
-  return last?.seq ?? replayAfterSeq.value
-})
+const clearReplayFilter = () => {
+  installationRequests.begin('replay')
+  clearReplay()
+}
+const hasMoreReplayEvents = computed(() => replayMeta.value?.has_more === true)
+const nextReplayAfterSeq = computed(() => replayMeta.value?.next_after_seq ?? replayAfterSeq.value)
 
 const loadReplayEvents = async () => {
-  if (!selectedWebhookInstallationId.value) {
-    toastStore.error('Сначала выберите установку')
-    return
-  }
-
-  isLoadingReplayEvents.value = true
+  if (!isCurrentView() || !selectedWebhookInstallation.value || isSavingWebhook.value || isRefreshingInstallations.value || isUpdating.value || isRevokingInstallation.value) return
+  const installationId = selectedWebhookInstallationId.value
+  const ticket = installationRequests.begin('replay')
+  clearReplay()
   try {
-    const result = await botsStore.fetchInstallationEvents(
-      selectedWebhookInstallationId.value,
-      replayAfterSeq.value,
-      replayLimit.value,
-    )
-
-
-    replayEvents.value = Array.isArray(result) ? result : []
-  } catch (err: any) {
-    toastStore.error(err.message || 'Не удалось загрузить replay events')
+    const { after, limit } = replayQuery(replayAfterSeq.value, replayLimit.value)
+    isLoadingReplayEvents.value = true
+    const result = await botsStore.fetchInstallationEvents(installationId, after, limit)
+    if (!installationRequests.current(ticket)) return
+    replayEvents.value = result.data
+    replayMeta.value = result.meta
+  } catch (err: unknown) {
+    if (!installationRequests.current(ticket)) return
+    replayError.value = errorMessage(err, 'Не удалось загрузить события')
   } finally {
-    isLoadingReplayEvents.value = false
+    if (installationRequests.current(ticket)) isLoadingReplayEvents.value = false
   }
 }
 
 const loadNextReplayEvents = async () => {
+  if (!isCurrentView() || !hasMoreReplayEvents.value || isLoadingReplayEvents.value) return
   replayAfterSeq.value = nextReplayAfterSeq.value
   await loadReplayEvents()
 }
@@ -1919,12 +2038,15 @@ const validateCommandForm = () => {
 }
 
 const loadCommands = async () => {
+  if (!isCurrentView()) return
   isLoadingCommands.value = true
   try {
     const rows = await botsStore.fetchBotCommands(botId.value)
+    if (!isCurrentView()) return
     commands.value = rows || []
-  } catch (err: any) {
-    toastStore.error(err.message || 'Не удалось загрузить команды')
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error(errorMessage(err, 'Не удалось загрузить команды'))
   } finally {
     isLoadingCommands.value = false
   }
@@ -1940,6 +2062,7 @@ const startEditCommand = (command: BotCommand) => {
 }
 
 const handleSaveCommand = async () => {
+  if (!isCurrentView()) return
   if (!validateCommandForm()) {
     return
   }
@@ -1954,28 +2077,34 @@ const handleSaveCommand = async () => {
 
     if (editingCommandId.value) {
       await botsStore.updateBotCommand(botId.value, editingCommandId.value, payload)
+      if (!isCurrentView()) return
       toastStore.success('Команда обновлена')
     } else {
       await botsStore.createBotCommand(botId.value, payload)
+      if (!isCurrentView()) return
       toastStore.success('Команда создана')
     }
 
     await loadCommands()
+    if (!isCurrentView()) return
     resetCommandForm()
-  } catch (err: any) {
-    toastStore.error(err.message || 'Не удалось сохранить команду')
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error(errorMessage(err, 'Не удалось сохранить команду'))
   } finally {
     isSavingCommand.value = false
   }
 }
 
 const handleDeleteCommand = async (commandId: number) => {
+  if (!isCurrentView()) return
   if (!confirm('Удалить slash-команду?')) {
     return
   }
 
   try {
     await botsStore.deleteBotCommand(botId.value, commandId)
+    if (!isCurrentView()) return
     commands.value = commands.value.filter((cmd) => cmd.id !== commandId)
 
     if (editingCommandId.value === commandId) {
@@ -1983,22 +2112,27 @@ const handleDeleteCommand = async (commandId: number) => {
     }
 
     toastStore.success('Команда удалена')
-  } catch (err: any) {
-    toastStore.error(err.message || 'Не удалось удалить команду')
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error(errorMessage(err, 'Не удалось удалить команду'))
   }
 }
 
 const handleToggleCommand = async (command: BotCommand) => {
+  if (!isCurrentView()) return
   try {
     await botsStore.toggleBotCommand(botId.value, command.id, !command.is_enabled)
+    if (!isCurrentView()) return
     await loadCommands()
+    if (!isCurrentView()) return
     toastStore.success(
       command.is_enabled
         ? `Команда /${command.name} выключена`
         : `Команда /${command.name} включена`,
     )
-  } catch (err: any) {
-    toastStore.error(err.message || 'Не удалось изменить состояние команды')
+  } catch (err: unknown) {
+    if (!isCurrentView()) return
+    toastStore.error(errorMessage(err, 'Не удалось изменить состояние команды'))
   }
 }
 
@@ -2008,19 +2142,10 @@ const formatDate = (value?: string | null) => {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('ru-RU')
 }
 
-watch(
-  () => webhookForm.value.event_delivery,
-  (newValue) => {
-    if (newValue === 'websocket') {
-      webhookForm.value.webhook_url = ''
-      revealedWebhookSecret.value = null
-      installationDeliveries.value = []
-      deliveryAttempts.value = {}
-      expandedDeliveryId.value = null
-    }
-  },
-)
-
+onBeforeUnmount(() => {
+  freshlyCreatedSecret.value = null
+  revealedWebhookSecret.value = null
+})
 onMounted(() => {
   loadBot()
 })

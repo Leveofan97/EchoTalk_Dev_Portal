@@ -53,10 +53,14 @@ router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return
 
   const authStore = useAuthStore()
+  const epoch = authStore.sessionEpoch
+  const wasAuthenticated = authStore.isAuthenticated
   await authStore.initAuth()
+  // Navigation started by an old authenticated account must not carry into its replacement.
+  if (wasAuthenticated && epoch !== authStore.sessionEpoch) return { name: 'home' }
 
   if (!authStore.isAuthenticated) {
-    localStorage.setItem('redirect_after_login', to.fullPath)
+    try { sessionStorage.setItem('redirect_after_login', to.fullPath) } catch { /* unavailable */ }
     return { name: 'home', query: { login: '1' } }
   }
 })

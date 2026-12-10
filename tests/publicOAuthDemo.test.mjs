@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const view = readFileSync(new URL('../src/views/DocumentationView.vue', import.meta.url), 'utf8')
-const source = readFileSync(new URL('../public/examples/oauth-demo/main.go', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../public/example/oauth/main.go', import.meta.url), 'utf8')
 
 test('Dev Portal links directly to a public downloadable example, not private sources', () => {
   const local = view.split('<section id="oauth-local-test"')[1].split('<section id="first-request"')[0]
-  assert.match(local, /href="\/examples\/oauth-demo\/main.go"/)
+  assert.match(local, /href="\/example\/oauth\/main\.go"/)
   assert.match(local, /download="echotalk-oauth-demo.go"/)
-  assert.match(view, /Invoke-WebRequest -Uri "\$\(\$env:ECHOTALK_PORTAL_URL\)\/examples\/oauth-demo\/main.go"/)
+  assert.match(view, /Invoke-WebRequest -Uri "\$\(\$env:ECHOTALK_PORTAL_URL\)\/example\/oauth\/main\.go"/)
   assert.match(view, /go run/)
   assert.doesNotMatch(local, /backend\/examples|github\.com\/.*EchoTalk/)
 })

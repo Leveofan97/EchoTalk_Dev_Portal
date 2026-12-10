@@ -5,8 +5,15 @@ export const readmeByteLength = (text: string): number => new TextEncoder().enco
 
 // Do not allow protocol-relative URLs, backslashes, script/data URLs, or controls.
 // Link destinations are checked both here and by the HTML sanitizer at render time.
-const isCleanURL = (value: string): boolean =>
-  Boolean(value) && value === value.trim() && !/[\u0000-\u001f\u007f\\]/.test(value)
+const isCleanURL = (value: string): boolean => {
+  if (!value || value !== value.trim()) return false
+  // Reject the same C0 controls, DEL and backslash as the original regex.
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f || code === 0x5c) return false
+  }
+  return true
+}
 
 export const isSafeReadmeLink = (value: string): boolean => {
   if (!isCleanURL(value)) return false

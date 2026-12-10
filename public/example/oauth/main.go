@@ -1,5 +1,7 @@
 // A public TEST-ONLY EchoTalk OAuth example. No credentials are embedded in this source.
 // It deliberately does not persist tokens.
+// Loopback OAuth is denied by default; an operator must allow only this test BotApp
+// on a controlled deployment (BOT_OAUTH_LOOPBACK_BOT_IDS). Use trusted HTTPS origins.
 // Review this file before running it. For production, use HTTPS callbacks,
 // a database-backed session/state store, encrypted tokens and refresh rotation.
 package main
