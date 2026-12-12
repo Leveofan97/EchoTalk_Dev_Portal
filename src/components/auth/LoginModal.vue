@@ -333,7 +333,7 @@ const handleCancel2FA = () => {
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 8px;
-  color: #ef4444;
+  color: var(--danger);
   font-size: 0.875rem;
 }
 
@@ -427,4 +427,10 @@ const handleCancel2FA = () => {
     transform: translateY(0);
   }
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.modal-overlay { overflow-y: auto; overscroll-behavior: contain; }
+.modal, .modal-content { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.modal-actions,.modal__actions { flex-wrap: wrap; }
+@media (max-width: 480px) { .modal-header,.modal-body,.modal__header,.modal__body { padding: 16px; } }
 </style>

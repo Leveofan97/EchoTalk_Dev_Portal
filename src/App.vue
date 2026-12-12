@@ -109,4 +109,10 @@ onMounted(() => {
     text-align: center;
   }
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.main { min-width: 0; }
+.footer { padding: 18px 0; }
+.footer__brand { font-size: 13px; }
+.footer__copy { font-size: 12px; }
 </style>

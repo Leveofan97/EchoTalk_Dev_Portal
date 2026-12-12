@@ -137,4 +137,9 @@ const handleCopy = async () => {
   font-size: 0.75rem;
   color: var(--text-secondary);
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.credential-card { background: var(--bg-tertiary); min-width: 0; }
+.credential-header,.credential-actions { flex-wrap: wrap; gap: 8px; }
+.credential-value code { overflow-wrap: anywhere; }
 </style>

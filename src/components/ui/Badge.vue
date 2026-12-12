@@ -33,21 +33,28 @@ withDefaults(defineProps<Props>(), {
 
 .badge--success {
   background: rgba(34, 197, 94, 0.15);
-  color: #22c55e;
+  color: var(--success);
 }
 
 .badge--warning {
   background: rgba(234, 179, 8, 0.15);
-  color: #eab308;
+  color: var(--warning);
 }
 
 .badge--danger {
   background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
+  color: var(--danger);
 }
 
 .badge--info {
   background: rgba(59, 130, 246, 0.15);
-  color: #3b82f6;
+  color: var(--info);
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.badge { padding: 3px 8px; border-radius: 6px; font-size: 12px; letter-spacing: 0; text-transform: none; max-width: 100%; overflow-wrap: anywhere; }
+.badge--success { color: var(--success); background: color-mix(in srgb, var(--success) 9%, var(--bg-secondary)); }
+.badge--warning { color: var(--warning); background: color-mix(in srgb, var(--warning) 9%, var(--bg-secondary)); }
+.badge--danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--bg-secondary)); }
+.badge--info { color: var(--info); background: color-mix(in srgb, var(--info) 9%, var(--bg-secondary)); }
 </style>

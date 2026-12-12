@@ -22,7 +22,8 @@
           active-class="nav-link--active"
           @click="isMobileMenuOpen = false"
         >
-          {{ item.label }}
+          <AppIcon :name="item.icon" :size="17" />
+          <span>{{ item.label }}</span>
         </RouterLink>
       </nav>
 
@@ -53,6 +54,7 @@
                 :key="theme.value"
                 class="theme-option"
                 type="button"
+                :aria-pressed="themeStore.currentTheme === theme.value"
                 @click="selectTheme(theme.value)"
               >
                 <span class="theme-option__dot" :style="{ background: theme.preview }"></span>
@@ -107,6 +109,7 @@ import { useThemeStore } from '@/stores/theme'
 import Button from '@/components/ui/Button.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import LoginModal from '@/components/auth/LoginModal.vue'
+import type { AppIconName } from '@/utils/appIcons'
 import type { Theme } from '@/types'
 
 const authStore = useAuthStore()
@@ -119,12 +122,12 @@ const showThemeMenu = ref(false)
 const isMobileMenuOpen = ref(false)
 
 // Все возможные пункты навигации
-const allNavItems = [
-  { path: '/', label: 'Главная', public: true },
-  { path: '/explore', label: 'Каталог ботов', public: true },
-  { path: '/dashboard', label: 'Панель разработчика', public: false, requiresAuth: true },
-  { path: '/bots', label: 'Мои боты', public: false, requiresAuth: true },
-  { path: '/docs', label: 'Документация', public: true },
+const allNavItems: { path: string; label: string; icon: AppIconName; public: boolean; requiresAuth?: boolean }[] = [
+  { path: '/', label: 'Главная', icon: 'house', public: true },
+  { path: '/explore', label: 'Каталог ботов', icon: 'globe', public: true },
+  { path: '/dashboard', label: 'Панель разработчика', icon: 'layout-dashboard', public: false, requiresAuth: true },
+  { path: '/bots', label: 'Мои боты', icon: 'package', public: false, requiresAuth: true },
+  { path: '/docs', label: 'Документация', icon: 'book-open', public: true },
 ]
 
 // Фильтруем пункты в зависимости от авторизации
@@ -443,4 +446,32 @@ const handleLogout = async () => {
   .user-menu { gap: .3rem; }
   .user-avatar { display: none; }
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.header { background: var(--header-glass); backdrop-filter: blur(12px); }
+.header__container { gap: 16px; }
+.logo { font-size: 18px; gap: 9px; white-space: nowrap; }
+.logo__icon-img { box-shadow: var(--shadow-accent); }
+.header__nav { gap: 4px; }
+.nav-link { display: inline-flex; gap: 7px; align-items: center; padding: 9px 10px; font-size: 13px; border-radius: 8px; white-space: nowrap; }
+.nav-link::after { display: none; }
+.nav-link:hover,.nav-link--active { background: var(--bg-tertiary); opacity: 1; }
+.nav-link--active { box-shadow: inset 0 -2px var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 9%, var(--bg-secondary)); }
+.nav-link--active svg { color: var(--accent-primary); }
+.header__actions { gap: 10px; min-width: 0; }
+.user-menu { min-width: 0; }
+.user-name { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-avatar--placeholder { background: var(--action-gradient); color: var(--action-fg); }
+.theme-btn { border-radius: 50%; width: 36px; height: 36px; }
+.theme-btn:hover { transform: none; }
+.theme-option[aria-pressed="true"] { background: var(--bg-tertiary); box-shadow: inset 2px 0 var(--accent-primary); }
+.theme-menu { max-height: calc(100dvh - 88px); overflow-y: auto; }
+@media (max-width: 1180px) {
+  .header__nav { display: none; position: absolute; top: 72px; left: 0; right: 0; padding: 10px 14px; background: var(--bg-secondary); border-bottom: 1px solid var(--border-color); flex-direction: column; box-shadow: var(--shadow); gap: 4px; max-height: calc(100dvh - 72px); overflow-y: auto; }
+  .header__nav--open { display: flex; }
+  .mobile-menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-tertiary); color: var(--text-primary); cursor: pointer; }
+  .user-name { display: none; }
+}
+@media (max-width: 540px) { .logo { font-size: 15px; gap: 5px; } .header__container { gap: 6px; } .header__actions { gap: 5px; } .theme-selector { display: block; } .theme-btn { width: 32px; } .mobile-menu-toggle { width: 32px; } }
+@media (max-width: 360px) { .logo__text { font-size: 0; } .logo__text .gradient-text { font-size: 15px; } .header__actions { gap: 4px; } }
 </style>

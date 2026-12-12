@@ -1,168 +1,149 @@
-/* CSS переменные для 8 тем EchoTalk */
-
+/* EchoTalk 2.0 — portal tokens. Public theme IDs unchanged. */
 :root {
-  /* Base */
-  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --border-radius: 12px;
   --control-radius: 10px;
-  --control-error: #dc2626;
-  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-
-  /* Dark Night (default) */
-  --bg-primary: #0a0a0f;
-  --bg-secondary: #12121a;
-  --bg-tertiary: #1a1a25;
-  --bg-elevated: #252535;
-
-  --text-primary: #ffffff;
-  --text-secondary: #a0a0b0;
-  --text-muted: #6a6a7a;
-
-  --accent-primary: #6366f1;
-  --accent-secondary: #8b5cf6;
-  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-
-  --border-color: rgba(255, 255, 255, 0.08);
-  --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-  --glass: rgba(255, 255, 255, 0.03);
+  --app-header-height: 72px;
+  --transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  --accent-gradient: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  --border-color: color-mix(in srgb, var(--text-muted) 24%, var(--bg-secondary));
+  --glass: color-mix(in srgb, var(--bg-secondary) 89%, var(--bg-tertiary));
+  --action-gradient: linear-gradient(120deg, var(--action-bg), var(--action-end));
+  --surface-gradient: linear-gradient(145deg, var(--bg-tertiary), var(--bg-secondary) 76%);
+  --header-glass: color-mix(in srgb, var(--bg-secondary) 95%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent-primary) 38%, var(--border-color));
+  --shadow-card: 0 2px 6px rgb(0 0 0 / 10%), 0 8px 26px rgb(0 0 0 / 12%);
+  --shadow-accent: 0 8px 24px color-mix(in srgb, var(--action-bg) 24%, transparent);
+  --shadow: 0 12px 36px rgb(0 0 0 / 24%);
+  --focus-ring: var(--accent-primary);
+  --success: #9de8b6;
+  --warning: #f5d28e;
+  --danger: #ffb4b8;
+  --info: #a9d8ff;
+  --control-error: var(--danger);
+  color-scheme: dark;
 }
-
-/* Light Day */
-[data-theme="lightDay"] {
-  --bg-primary: #fafafa;
+:root, html[data-theme="darkNight"] {
+  --bg-primary: #0c0d16;
+  --bg-secondary: #151725;
+  --bg-tertiary: #1e2133;
+  --bg-elevated: #2b3045;
+  --text-primary: #e8eaf3;
+  --text-secondary: #bfc4d7;
+  --text-muted: #a8aec5;
+  --accent-primary: #a5abff;
+  --accent-secondary: #d0a6ff;
+  --action-bg: #4d49b7;
+  --action-fg: #ffffff;
+  --action-end: #7040a6;
+}
+html[data-theme="lightDay"] {
+  --bg-primary: #f3f5fa;
   --bg-secondary: #ffffff;
-  --bg-tertiary: #f0f0f5;
-  --bg-elevated: #e8e8f0;
-
-  --text-primary: #1a1a2e;
-  --text-secondary: #4a4a5a;
-  --text-muted: #8a8a9a;
-
-  --accent-primary: #4f46e5;
-  --accent-secondary: #7c3aed;
-  --accent-gradient: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-
-  --border-color: rgba(0, 0, 0, 0.08);
-  --shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  --glass: rgba(0, 0, 0, 0.02);
+  --bg-tertiary: #e9edf7;
+  --bg-elevated: #dce2f0;
+  --text-primary: #20273b;
+  --text-secondary: #46536d;
+  --text-muted: #53617a;
+  --accent-primary: #4242ae;
+  --accent-secondary: #713ba5;
+  --action-bg: #4944b2;
+  --action-fg: #ffffff;
+  color-scheme: light;
+  --success: #17653b;
+  --warning: #805300;
+  --danger: #a42635;
+  --info: #205a91;
+  --shadow: 0 12px 36px rgb(32 40 56 / 12%);
+  --action-end: #7039a2;
 }
-
-/* Retro Game */
-[data-theme="retroGame"] {
-  --bg-primary: #0d0221;
-  --bg-secondary: #1a0b2e;
-  --bg-tertiary: #261447;
-  --bg-elevated: #3d1e6d;
-
-  --text-primary: #00ff9f;
-  --text-secondary: #00d9ff;
-  --text-muted: #7b68ee;
-
-  --accent-primary: #ff00ff;
-  --accent-secondary: #00ff9f;
-  --accent-gradient: linear-gradient(135deg, #ff00ff 0%, #00ff9f 100%);
-
-  --border-color: rgba(0, 255, 159, 0.2);
-  --shadow: 0 0 20px rgba(255, 0, 255, 0.3);
-  --glass: rgba(255, 0, 255, 0.05);
+html[data-theme="retroGame"] {
+  --bg-primary: #10091e;
+  --bg-secondary: #1c102f;
+  --bg-tertiary: #2a1942;
+  --bg-elevated: #3b2855;
+  --text-primary: #eee5fa;
+  --text-secondary: #d3c4e6;
+  --text-muted: #bbaace;
+  --accent-primary: #f1a0f4;
+  --accent-secondary: #73f0cf;
+  --action-bg: #9433a2;
+  --action-fg: #ffffff;
+  --action-end: #6241aa;
 }
-
-/* Cosmic Neon */
-[data-theme="cosmicNeon"] {
-  --bg-primary: #050508;
-  --bg-secondary: #0a0a12;
-  --bg-tertiary: #12121f;
-  --bg-elevated: #1e1e35;
-
-  --text-primary: #ffffff;
-  --text-secondary: #b8c5ff;
-  --text-muted: #6b7aa1;
-
-  --accent-primary: #00d4aa;
-  --accent-secondary: #ff006e;
-  --accent-gradient: linear-gradient(135deg, #00d4aa 0%, #ff006e 100%);
-
-  --border-color: rgba(0, 212, 170, 0.2);
-  --shadow: 0 0 40px rgba(0, 212, 170, 0.2);
-  --glass: rgba(0, 212, 170, 0.03);
+html[data-theme="cosmicNeon"] {
+  --bg-primary: #080b15;
+  --bg-secondary: #121526;
+  --bg-tertiary: #1b2037;
+  --bg-elevated: #292f4a;
+  --text-primary: #e4e9fa;
+  --text-secondary: #c2cae4;
+  --text-muted: #a7b3d2;
+  --accent-primary: #75e5d6;
+  --accent-secondary: #f5a1d5;
+  --action-bg: #74e5d5;
+  --action-fg: #10272d;
+  --action-end: #a0e9fa;
 }
-
-/* Gold Dust */
-[data-theme="goldDust"] {
-  --bg-primary: #0f0c08;
-  --bg-secondary: #1a1610;
-  --bg-tertiary: #252018;
-  --bg-elevated: #352c20;
-
-  --text-primary: #f5e6c8;
-  --text-secondary: #c9b896;
-  --text-muted: #8b7355;
-
-  --accent-primary: #d4af37;
-  --accent-secondary: #f4e4c1;
-  --accent-gradient: linear-gradient(135deg, #d4af37 0%, #f4e4c1 100%);
-
-  --border-color: rgba(212, 175, 55, 0.2);
-  --shadow: 0 8px 32px rgba(212, 175, 55, 0.15);
-  --glass: rgba(212, 175, 55, 0.03);
+html[data-theme="goldDust"] {
+  --bg-primary: #110e0a;
+  --bg-secondary: #201a13;
+  --bg-tertiary: #2d251a;
+  --bg-elevated: #3e3224;
+  --text-primary: #f4e7cd;
+  --text-secondary: #d8c6a5;
+  --text-muted: #c6b28e;
+  --accent-primary: #e9c66d;
+  --accent-secondary: #f6e0b0;
+  --action-bg: #e8be62;
+  --action-fg: #2d2114;
+  --action-end: #f2d89d;
 }
-
-/* Deep Depth */
-[data-theme="deepDepth"] {
-  --bg-primary: #001524;
-  --bg-secondary: #002945;
-  --bg-tertiary: #003d66;
-  --bg-elevated: #005a8c;
-
-  --text-primary: #e0f7ff;
-  --text-secondary: #8ecae6;
-  --text-muted: #5c9ead;
-
-  --accent-primary: #00b4d8;
-  --accent-secondary: #90e0ef;
-  --accent-gradient: linear-gradient(135deg, #00b4d8 0%, #90e0ef 100%);
-
-  --border-color: rgba(0, 180, 216, 0.2);
-  --shadow: 0 8px 32px rgba(0, 180, 216, 0.2);
-  --glass: rgba(0, 180, 216, 0.05);
+html[data-theme="deepDepth"] {
+  --bg-primary: #061827;
+  --bg-secondary: #0c2a43;
+  --bg-tertiary: #153b57;
+  --bg-elevated: #21506a;
+  --text-primary: #e3f3fb;
+  --text-secondary: #c1deed;
+  --text-muted: #a7cfe1;
+  --accent-primary: #75d8f6;
+  --accent-secondary: #b0eae7;
+  --action-bg: #52c6e7;
+  --action-fg: #102d40;
+  --action-end: #9ee5ed;
 }
-
-/* Purple Dragon */
-[data-theme="purpleDragon"] {
-  --bg-primary: #1a0a2e;
-  --bg-secondary: #2d1b4e;
-  --bg-tertiary: #3d2b5e;
-  --bg-elevated: #4e3b7e;
-
-  --text-primary: #f0e6ff;
-  --text-secondary: #c9b8e0;
-  --text-muted: #9a8ab0;
-
-  --accent-primary: #9d4edd;
-  --accent-secondary: #c77dff;
-  --accent-gradient: linear-gradient(135deg, #9d4edd 0%, #c77dff 100%);
-
-  --border-color: rgba(157, 78, 221, 0.2);
-  --shadow: 0 8px 32px rgba(157, 78, 221, 0.25);
-  --glass: rgba(157, 78, 221, 0.05);
+html[data-theme="purpleDragon"] {
+  --bg-primary: #170c25;
+  --bg-secondary: #26163a;
+  --bg-tertiary: #35234e;
+  --bg-elevated: #483165;
+  --text-primary: #f0e5ff;
+  --text-secondary: #d9c7ec;
+  --text-muted: #c5b0de;
+  --accent-primary: #d9a8ff;
+  --accent-secondary: #f2b1d7;
+  --action-bg: #8250bf;
+  --action-fg: #ffffff;
+  --action-end: #a23e89;
 }
-
-/* Soft Warm */
-[data-theme="softWarm"] {
-  --bg-primary: #faf6f1;
-  --bg-secondary: #ffffff;
-  --bg-tertiary: #f5ebe0;
-  --bg-elevated: #ede0d4;
-
-  --text-primary: #4a3728;
-  --text-secondary: #7a6250;
-  --text-muted: #a89f91;
-
-  --accent-primary: #e07a5f;
-  --accent-secondary: #f2cc8f;
-  --accent-gradient: linear-gradient(135deg, #e07a5f 0%, #f2cc8f 100%);
-
-  --border-color: rgba(224, 122, 95, 0.2);
-  --shadow: 0 8px 32px rgba(224, 122, 95, 0.15);
-  --glass: rgba(224, 122, 95, 0.03);
+html[data-theme="softWarm"] {
+  --bg-primary: #f8f2eb;
+  --bg-secondary: #fffaf5;
+  --bg-tertiary: #f2e7db;
+  --bg-elevated: #e9d8c7;
+  --text-primary: #49352b;
+  --text-secondary: #665141;
+  --text-muted: #725b49;
+  --accent-primary: #a14130;
+  --accent-secondary: #815423;
+  --action-bg: #a14130;
+  --action-fg: #ffffff;
+  color-scheme: light;
+  --success: #17653b;
+  --warning: #805300;
+  --danger: #a42635;
+  --info: #205a91;
+  --shadow: 0 12px 36px rgb(32 40 56 / 12%);
+  --action-end: #8c522c;
 }

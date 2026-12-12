@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode devprod",
+    "dev:staging": "vite --mode staging",
+    "dev:http": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "build-only": "vite build",

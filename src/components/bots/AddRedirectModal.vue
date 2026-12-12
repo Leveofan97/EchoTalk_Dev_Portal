@@ -209,4 +209,10 @@ const handleSubmit = () => {
 .modal-leave-to {
   opacity: 0;
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.modal-overlay { overflow-y: auto; overscroll-behavior: contain; }
+.modal, .modal-content { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.modal-actions,.modal__actions { flex-wrap: wrap; }
+@media (max-width: 480px) { .modal-header,.modal-body,.modal__header,.modal__body { padding: 16px; } }
 </style>

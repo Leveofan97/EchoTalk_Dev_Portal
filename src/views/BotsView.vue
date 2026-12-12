@@ -161,7 +161,7 @@ const handleCreated = (botId: number) => {
 }
 
 .error-text {
-  color: #ef4444;
+  color: var(--danger);
   margin: 0;
 }
 
@@ -188,7 +188,7 @@ const handleCreated = (botId: number) => {
 }
 
 .stat-card__value--success {
-  color: #22c55e;
+  color: var(--success);
 }
 
 .stat-card__label {
@@ -269,4 +269,15 @@ const handleCreated = (botId: number) => {
     text-align: center;
   }
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.bots-view { padding: 100px 0 48px; }
+.page-header { gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.stats-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-bottom: 24px; }
+.stat-card { align-items: flex-start; text-align: left; padding: 2px; }
+.stat-card__value { font-size: 32px; font-variant-numeric: tabular-nums; }
+.stat-card__value--success { color: var(--success); }
+.bots-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,300px),1fr)); gap: 14px; }
+.error-text { color: var(--danger); }
+@media (max-width: 540px) { .stats-grid { grid-template-columns: minmax(0,1fr); } .stat-card { flex-direction: row; align-items: center; justify-content: space-between; } .stat-card__label { margin-top: 0; } }
 </style>

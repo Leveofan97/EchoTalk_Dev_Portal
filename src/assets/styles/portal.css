@@ -1,0 +1,36 @@
+/* Shared primitives; no layout clipping on body or #app. */
+body { font-size: 15px; line-height: 1.6; transition: background-color 160ms ease, color 160ms ease; }
+html { scroll-padding-top: 88px; }
+.container { width: 100%; max-width: 1540px; padding-inline: clamp(14px, 2.6vw, 36px); }
+h1 { font-size: clamp(26px, 3vw, 36px); letter-spacing: -.035em; }
+h2 { font-size: clamp(20px, 2vw, 25px); letter-spacing: -.015em; }
+h3 { font-size: 17px; }
+button { font-family: inherit; }
+:where(button, a, summary, input, select, textarea):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.ui-control { background: var(--bg-primary); }
+.ui-control:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-color: var(--border-color); }
+.ui-control:focus-visible:hover { border-color: var(--border-color); }
+.ui-control[aria-invalid="true"] { border-color: var(--control-error); }
+/* Gradient is decorative; keep a solid text fallback for unsupported browsers. */
+.gradient-text { color: var(--accent-primary); background: none; -webkit-text-fill-color: currentColor; }
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .gradient-text { background: var(--accent-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+}
+@media (forced-colors: active) {
+  .gradient-text { background: none; color: CanvasText; -webkit-text-fill-color: currentColor; }
+}
+.glass { backdrop-filter: none; } /* Blur only in the header, not long lists. */
+.diagnostic-card { background: var(--surface-gradient); box-shadow: var(--shadow-card); }
+.diagnostic-heading-icon { border-color: var(--accent-border); }
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.diagnostic-metric { background: var(--bg-tertiary); }
+.diagnostic-metric-value { font-variant-numeric: tabular-nums; }
+.diagnostic-code, .diagnostic-row dd { overflow-wrap: anywhere; min-width: 0; }
+.diagnostic-row dt { min-width: 0; overflow-wrap: anywhere; }
+.diagnostic-row dd { max-width: 65%; }
+@media (max-width: 1024px) { .grid-3,.grid-4 { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 768px) { .grid-2,.grid-3,.grid-4 { grid-template-columns: minmax(0,1fr); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .animate-float,.animate-slide-up { animation: none; } }

@@ -30,4 +30,9 @@ withDefaults(defineProps<Props>(), {
   box-shadow: var(--shadow);
   border-color: var(--accent-primary);
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.card { min-width: 0; background: var(--bg-secondary); padding: clamp(14px, 1.8vw, 24px); box-shadow: var(--shadow-card); }
+.card--glass { background: var(--surface-gradient); }
+.card--hover:hover { transform: none; box-shadow: var(--shadow-card); border-color: var(--accent-border); }
 </style>

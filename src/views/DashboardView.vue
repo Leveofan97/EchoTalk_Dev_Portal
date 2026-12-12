@@ -321,4 +321,13 @@ onMounted(loadBots)
     display: none;
   }
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.dashboard { padding: 100px 0 48px; }
+.page-heading { gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+.dashboard-grid { gap: 18px; }
+.card-heading { flex-wrap: wrap; }
+.action-link { background: var(--bg-tertiary); }
+.bot-row__link { display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 620px) { .bot-row__link { display: none; } .bot-row { gap: 10px; } }
 </style>

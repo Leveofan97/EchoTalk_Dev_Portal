@@ -457,7 +457,7 @@ onMounted(() => { void loadScopes() })
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 8px;
-  color: #ef4444;
+  color: var(--danger);
   font-size: 0.875rem;
 }
 
@@ -671,4 +671,9 @@ onMounted(() => { void loadScopes() })
     transform: translateY(0);
   }
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.modal__actions,.modal-actions { flex-wrap: wrap; }
+.modal__header h3,.modal-header h2 { font-size: 19px; }
+@media (max-height: 460px) { .modal__header,.modal-header { padding: 10px 14px; } .modal__actions,.modal-actions { padding: 10px 14px; } }
 </style>

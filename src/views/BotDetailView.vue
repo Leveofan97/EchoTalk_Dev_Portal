@@ -69,7 +69,7 @@
 
       <!-- Content -->
       <div v-else-if="bot" class="bot-content">
-<nav class="bot-section-nav" aria-label="Разделы управления ботом" role="tablist">
+<nav ref="sectionNav" class="bot-section-nav" aria-label="Разделы управления ботом" role="tablist" :aria-orientation="compactTabs ? 'horizontal' : 'vertical'">
   <button v-for="tab in detailTabs" :key="tab.id" :id="`bot-tab-${tab.id}`" type="button" role="tab"
     :aria-selected="activeTab === tab.id" :aria-controls="`bot-panel-${tab.id}`"
     :tabindex="activeTab === tab.id ? 0 : -1"
@@ -79,6 +79,7 @@
     <span>{{ tab.label }}</span>
   </button>
 </nav>
+<div class="bot-workspace-panel">
 <div v-if="activeInstallationsList.length && tabsWithInstallationContext.includes(activeTab)" class="installation-context">
   <div class="installation-context-label">
     <span>Выбранный сервер</span>
@@ -1003,6 +1004,7 @@
             </Card>
 </section>
 </div>
+</div>
     </div>
 
     <!-- Modals -->
@@ -1264,6 +1266,10 @@ const detailTabs = [
 
 type BotDetailTab = (typeof detailTabs)[number]['id']
 const activeTab = ref<BotDetailTab>('overview')
+const tabMedia = window.matchMedia('(max-width: 1050px)')
+const compactTabs = ref(tabMedia.matches)
+const sectionNav = ref<HTMLElement | null>(null)
+const updateTabOrientation = (event: MediaQueryListEvent) => { compactTabs.value = event.matches }
 const tabsWithInstallationContext: BotDetailTab[] = [
   'overview', 'connection', 'subscriptions', 'journal', 'diagnostics',
 ]
@@ -1273,11 +1279,13 @@ const selectTab = (tab: BotDetailTab) => {
   void router.replace({ query: { ...route.query, tab } })
 }
 const handleTabKeydown = (event: KeyboardEvent, current: BotDetailTab) => {
-  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  const previousKey = compactTabs.value ? 'ArrowLeft' : 'ArrowUp'
+  const nextKey = compactTabs.value ? 'ArrowRight' : 'ArrowDown'
+  if (![previousKey, nextKey, 'Home', 'End'].includes(event.key)) return
   event.preventDefault()
   const index = detailTabs.findIndex((tab) => tab.id === current)
   const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? detailTabs.length - 1
-    : (index + (event.key === 'ArrowRight' ? 1 : detailTabs.length - 1)) % detailTabs.length
+    : (index + (event.key === nextKey ? 1 : detailTabs.length - 1)) % detailTabs.length
   const next = detailTabs[nextIndex]
   if (!next) return
   selectTab(next.id)
@@ -1381,6 +1389,21 @@ const visibleInstallations = computed(() => installations.value
 )
 const credentials = ref<BotCredential[]>([])
 const isLoading = ref(true)
+// Keep the selected tab visible after a direct link or a responsive resize.
+watch([sectionNav, activeTab, compactTabs], () => {
+  const nav = sectionNav.value
+  const item = nav?.querySelector<HTMLElement>('[aria-selected="true"]')
+  if (!nav || !item) return
+  const bounds = nav.getBoundingClientRect()
+  const active = item.getBoundingClientRect()
+  if (compactTabs.value) {
+    if (active.left < bounds.left) nav.scrollLeft += active.left - bounds.left - 6
+    else if (active.right > bounds.right) nav.scrollLeft += active.right - bounds.right + 6
+  } else {
+    if (active.top < bounds.top) nav.scrollTop += active.top - bounds.top - 6
+    else if (active.bottom > bounds.bottom) nav.scrollTop += active.bottom - bounds.bottom + 6
+  }
+}, { flush: 'post' })
 const isUpdating = ref(false)
 const isCreatingCredential = ref(false)
 const error = ref<string | null>(null)
@@ -2143,10 +2166,13 @@ const formatDate = (value?: string | null) => {
 }
 
 onBeforeUnmount(() => {
+  tabMedia.removeEventListener('change', updateTabOrientation)
   freshlyCreatedSecret.value = null
   revealedWebhookSecret.value = null
 })
 onMounted(() => {
+  compactTabs.value = tabMedia.matches
+  tabMedia.addEventListener('change', updateTabOrientation)
   loadBot()
 })
 </script>
@@ -2392,7 +2418,7 @@ onMounted(() => {
 }
 
 .setup-guide li.setup-done > span {
-  color: #22c55e;
+  color: var(--success);
 }
 
 .setup-guide li strong {
@@ -2801,7 +2827,7 @@ onMounted(() => {
 
 .danger-item h4 {
   margin: 0 0 0.25rem 0;
-  color: #ef4444;
+  color: var(--danger);
   font-size: 0.875rem;
 }
 
@@ -3468,4 +3494,59 @@ onMounted(() => {
 .redirect-delete-label { color: var(--text-secondary); font-size: 0.8125rem; }
 .redirect-empty { display: flex; gap: 0.75rem; align-items: flex-start; color: var(--text-secondary); padding: 1rem; border: 1px dashed var(--border-color); border-radius: var(--border-radius); font-size: 0.875rem; }
 .redirect-empty .app-icon { flex-shrink: 0; }
+
+/* EchoTalk 2.0 — Developer Portal */
+.bot-detail { padding: 96px 0 48px; }
+.page-header { align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+.header-left { flex-direction: column; align-items: flex-start; min-width: 0; gap: 12px; }
+.bot-title { flex-direction: row; text-align: left; min-width: 0; }
+.bot-info { min-width: 0; }
+.bot-info h1 { font-size: clamp(22px, 3vw, 30px); overflow-wrap: anywhere; }
+.bot-avatar { flex: 0 0 58px; width: 58px; height: 58px; background: var(--action-gradient); color: var(--action-fg); }
+.bot-meta,.header-actions { flex-wrap: wrap; min-width: 0; }
+.bot-id { overflow-wrap: anywhere; }
+.header-actions { align-self: flex-end; justify-content: flex-start; }
+.header-actions button { flex: 0 1 auto; }
+.bot-content { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 20px; min-width: 0; }
+.bot-workspace-panel { min-width: 0; width: 100%; }
+.bot-section-nav { top: 88px; align-self: start; flex-direction: column; gap: 3px; margin: 0; padding: 10px; max-height: calc(100dvh - 104px); overflow: auto; }
+.bot-section-nav button { flex: 0 0 auto; justify-content: flex-start; min-height: 42px; text-align: left; padding: 10px 11px; font: inherit; font-size: 14px; }
+.bot-section-nav button svg { flex: 0 0 auto; }
+.bot-section-nav button.is-active { box-shadow: inset 3px 0 var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 9%, var(--bg-secondary)); }
+.bot-section-nav button:last-child { color: var(--danger); margin-top: 8px; border-top: 1px solid var(--border-color); }
+.bot-tab-panel { animation: none; }
+.bot-tab-panel .section-card { min-width: 0; margin-bottom: 14px; }
+.bot-detail .section-card:focus-within,.bot-detail .section-card:hover { border-color: var(--border-color); }
+.section-header { flex-wrap: wrap; gap: 10px; }
+.section-title { font-size: 19px; line-height: 1.35; }
+.section-title svg { flex-shrink: 0; }
+.section-desc { color: var(--text-secondary); }
+.setup-guide { background: var(--bg-secondary); padding: 18px; }
+.stats-card { background: var(--bg-secondary); }
+.stat-value { font-variant-numeric: tabular-nums; }
+.installation-context { background: var(--bg-secondary); flex-wrap: wrap; }
+.installation-context-label { min-width: 0; }
+.installation-context .form-select { max-width: 100%; }
+.installation-open-link { background: var(--action-gradient); color: var(--action-fg); }
+.content-grid { grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
+.modal-content { max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+.modal-actions { flex-wrap: wrap; }
+@media (max-width: 1250px) { .diagnostics-panels,.content-grid { grid-template-columns: minmax(0,1fr); } .connection-form .delivery-mode-list { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 1050px) {
+ .bot-content { grid-template-columns: minmax(0,1fr); gap: 14px; }
+ .bot-section-nav { flex-direction: row; top: 72px; max-height: none; overflow-x: auto; padding: 5px; }
+ .bot-section-nav button { white-space: nowrap; font-size: 13px; }
+ .bot-section-nav button.is-active { box-shadow: inset 0 -2px var(--accent-primary); }
+ .bot-section-nav button:last-child { margin-top: 0; border-top: 0; }
+}
+@media (max-width: 620px) { .header-actions { width: 100%; } .header-actions button { flex: 1 1 140px; } .setup-guide ol,.overview-information-grid,.oauth-howto,.quick-stats { grid-template-columns: minmax(0,1fr); } .installation-context { flex-direction: column; align-items: stretch; } .bot-info h1 { font-size: 22px; } .event-subscription-toolbar { flex-wrap: wrap; } }
+
+.bot-tab-panel .form-select:focus-visible,.bot-tab-panel .form-input:focus-visible { outline-offset: 2px; border-color: var(--border-color); }
+.bot-tab-panel .form-input[aria-invalid="true"],.bot-tab-panel .form-select[aria-invalid="true"] { border-color: var(--control-error); }
+.url-box { background: var(--bg-primary); flex-wrap: wrap; }
+.url-box code { min-width: 0; }
+.command-name-input:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-color: var(--border-color); }
+.command-name-input input:focus-visible { outline: none; }
+.form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+@media (max-width: 768px) { .form-grid { grid-template-columns: minmax(0,1fr); } .attempt-meta,.attempt-top,.redirect-header { flex-wrap: wrap; } }
 </style>

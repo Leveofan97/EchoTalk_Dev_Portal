@@ -923,7 +923,7 @@ watch(botId, () => {
 .has-bot-badge {
   margin: 0;
   font-size: 0.75rem;
-  color: #22c55e;
+  color: var(--success);
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -1168,4 +1168,13 @@ watch(botId, () => {
 
 <style scoped>
 .install-oauth-error { color: var(--control-error, #e35d6a); border: 1px solid var(--control-error, #e35d6a); border-radius: var(--border-radius); padding: 0.75rem; margin: 1rem 0; font-size: 0.875rem; }
+
+/* EchoTalk 2.0 — Developer Portal */
+.bot-hero { background: var(--surface-gradient); backdrop-filter: none; gap: 20px; padding: clamp(16px,3vw,30px); }
+.bot-avatar-large,.server-avatar { background: var(--action-gradient); color: var(--action-fg); box-shadow: var(--shadow-card); }
+.bot-info { min-width: 0; }
+.bot-info h1,.description,.scope-info,.scope-info code,.server-info { overflow-wrap: anywhere; min-width: 0; }
+.scope-icon { background: var(--action-gradient); color: var(--action-fg); }
+.scope-item:hover { background: var(--bg-tertiary); }
+.modal-actions { flex-wrap: wrap; }
 </style>

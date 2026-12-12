@@ -23,14 +23,14 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   const themes: { value: Theme; label: string; preview: string }[] = [
-    { value: 'darkNight', label: 'Dark Night', preview: '#6366f1' },
-    { value: 'lightDay', label: 'Light Day', preview: '#4f46e5' },
-    { value: 'retroGame', label: 'Retro Game', preview: '#ff00ff' },
-    { value: 'cosmicNeon', label: 'Cosmic Neon', preview: '#00d4aa' },
-    { value: 'goldDust', label: 'Gold Dust', preview: '#d4af37' },
-    { value: 'deepDepth', label: 'Deep Depth', preview: '#00b4d8' },
-    { value: 'purpleDragon', label: 'Purple Dragon', preview: '#9d4edd' },
-    { value: 'softWarm', label: 'Soft Warm', preview: '#e07a5f' },
+    { value: 'darkNight', label: 'Dark Night', preview: 'linear-gradient(135deg, #a5abff, #d0a6ff)' },
+    { value: 'lightDay', label: 'Light Day', preview: 'linear-gradient(135deg, #4242ae, #713ba5)' },
+    { value: 'retroGame', label: 'Retro Game', preview: 'linear-gradient(135deg, #f1a0f4, #73f0cf)' },
+    { value: 'cosmicNeon', label: 'Cosmic Neon', preview: 'linear-gradient(135deg, #75e5d6, #f5a1d5)' },
+    { value: 'goldDust', label: 'Gold Dust', preview: 'linear-gradient(135deg, #e9c66d, #f6e0b0)' },
+    { value: 'deepDepth', label: 'Deep Depth', preview: 'linear-gradient(135deg, #75d8f6, #b0eae7)' },
+    { value: 'purpleDragon', label: 'Purple Dragon', preview: 'linear-gradient(135deg, #d9a8ff, #f2b1d7)' },
+    { value: 'softWarm', label: 'Soft Warm', preview: 'linear-gradient(135deg, #a14130, #815423)' },
   ]
 
   return {

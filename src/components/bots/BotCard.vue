@@ -150,12 +150,12 @@ const statusText = computed(() => {
 
 .bot-status--active {
   background: rgba(34, 197, 94, 0.2);
-  color: #22c55e;
+  color: var(--success);
 }
 
 .bot-status--suspended {
   background: rgba(239, 68, 68, 0.2);
-  color: #ef4444;
+  color: var(--danger);
 }
 
 .bot-description {
@@ -183,4 +183,15 @@ const statusText = computed(() => {
   display: flex;
   gap: 0.5rem;
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.bot-avatar { background: var(--action-gradient); color: var(--action-fg); }
+.bot-card__header { min-width: 0; }
+.bot-status--active { color: var(--success); }
+.bot-status--suspended { color: var(--danger); }
+
+.bot-card__footer { flex-wrap: wrap; gap: 8px; }
+.bot-card__header { flex-wrap: wrap; gap: 10px; }
+.bot-info { flex: 1 1 110px; }
+.bot-description { overflow-wrap: anywhere; }
 </style>

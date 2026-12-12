@@ -478,7 +478,7 @@ const handleSubmit = () => {
 .scope-required-mark { color: var(--text-secondary); font-size: 0.66rem; font-weight: 700; }
 .scope-code { color: var(--text-muted); font-size: 0.7rem; overflow-wrap: anywhere; }
 .scope-disabled { opacity: 0.7; cursor: default; }
-.error-alert { padding: 0.75rem 1rem; margin-bottom: 1rem; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; color: #ef4444; font-size: 0.875rem; }
+.error-alert { padding: 0.75rem 1rem; margin-bottom: 1rem; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; color: var(--danger); font-size: 0.875rem; }
 .modal-enter-active, .modal-leave-active { transition: opacity 0.2s; }
 .modal-enter-from, .modal-leave-to { opacity: 0; }
 @media (max-width: 720px) { .scopes-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -488,4 +488,9 @@ const handleSubmit = () => {
   .modal-header, .modal-scroll, .modal-actions { padding: 1rem; }
   .scopes-list { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.modal__actions,.modal-actions { flex-wrap: wrap; }
+.modal__header h3,.modal-header h2 { font-size: 19px; }
+@media (max-height: 460px) { .modal__header,.modal-header { padding: 10px 14px; } .modal__actions,.modal-actions { padding: 10px 14px; } }
 </style>

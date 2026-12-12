@@ -24,8 +24,8 @@
             <span class="start-panel__caption">4 шага</span>
           </div>
           <ol class="start-steps">
-            <li v-for="(step, index) in startSteps" :key="step.title">
-              <span class="start-steps__number">{{ String(index + 1).padStart(2, '0') }}</span>
+            <li v-for="step in startSteps" :key="step.title">
+              <span class="start-steps__icon"><AppIcon :name="step.icon" :size="19" /></span>
               <div>
                 <strong>{{ step.title }}</strong>
                 <p>{{ step.description }}</p>
@@ -45,7 +45,7 @@
         </div>
         <div class="feature-grid">
           <Card v-for="feature in features" :key="feature.title" class="feature-card">
-            <span class="feature-card__index">{{ feature.number }}</span>
+            <span class="feature-card__icon"><AppIcon :name="feature.icon" :size="26" /></span>
             <h3>{{ feature.title }}</h3>
             <p>{{ feature.description }}</p>
           </Card>
@@ -94,24 +94,26 @@
 import { useRouter } from 'vue-router'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import type { AppIconName } from '@/utils/appIcons'
 
 const router = useRouter()
 const goToCreate = () => router.push({ name: 'bots', query: { create: '1' } })
 
-const startSteps = [
-  { title: 'Создайте приложение', description: 'Укажите имя бота и минимально необходимые разрешения.' },
-  { title: 'Настройте доступ', description: 'Создайте OAuth credentials и подключите бота к серверу.' },
-  { title: 'Выберите транспорт', description: 'Настройте webhook либо WebSocket Gateway для событий.' },
-  { title: 'Добавьте команды', description: 'Зарегистрируйте команды и проверьте ответы в EchoTalk.' },
+const startSteps: { icon: AppIconName; title: string; description: string }[] = [
+  { icon: 'package', title: 'Создайте приложение', description: 'Укажите имя бота и минимально необходимые разрешения.' },
+  { icon: 'key-round', title: 'Настройте доступ', description: 'Создайте OAuth credentials и подключите бота к серверу.' },
+  { icon: 'plug-zap', title: 'Выберите транспорт', description: 'Настройте webhook либо WebSocket Gateway для событий.' },
+  { icon: 'terminal', title: 'Добавьте команды', description: 'Зарегистрируйте команды и проверьте ответы в EchoTalk.' },
 ]
 
-const features = [
-  { number: '01', title: 'Команды и взаимодействия', description: 'Слэш-команды, кнопки, списки выбора, формы и ответы на действия пользователей.' },
-  { number: '02', title: 'События и доставка', description: 'Подписки на события, подписанные webhook-запросы, WebSocket Gateway и повторное чтение событий.' },
-  { number: '03', title: 'Управление сервером', description: 'Сообщения, роли, модерация, комнаты и категории — в рамках выданных разрешений.' },
-  { number: '04', title: 'Голос и медиа', description: 'Подключение к голосовым комнатам и работа с аудио, видео и демонстрацией экрана через LiveKit.' },
-  { number: '05', title: 'Безопасный доступ', description: 'OAuth 2.0, управление credentials, scopes и ограничения действий бота.' },
-  { number: '06', title: 'Диагностика', description: 'Статус Gateway, история доставки событий, повторные попытки и показатели ограничений.' },
+const features: { icon: AppIconName; title: string; description: string }[] = [
+  { icon: 'terminal', title: 'Команды и взаимодействия', description: 'Слэш-команды, кнопки, списки выбора, формы и ответы на действия пользователей.' },
+  { icon: 'radio-tower', title: 'События и доставка', description: 'Подписки на события, подписанные webhook-запросы, WebSocket Gateway и повторное чтение событий.' },
+  { icon: 'server', title: 'Управление сервером', description: 'Сообщения, роли, модерация, комнаты и категории — в рамках выданных разрешений.' },
+  { icon: 'activity', title: 'Голос и медиа', description: 'Подключение к голосовым комнатам и работа с аудио, видео и демонстрацией экрана через LiveKit.' },
+  { icon: 'shield-check', title: 'Безопасный доступ', description: 'OAuth 2.0, управление credentials, scopes и ограничения действий бота.' },
+  { icon: 'list-checks', title: 'Диагностика', description: 'Статус Gateway, история доставки событий, повторные попытки и показатели ограничений.' },
 ]
 
 const messageExample = `curl -X POST "$ECHOTALK_API_URL/bot/rooms/$ROOM_ID/messages" \\
@@ -134,7 +136,6 @@ const messageExample = `curl -X POST "$ECHOTALK_API_URL/bot/rooms/$ROOM_ID/messa
 .start-panel__caption { color: var(--text-secondary); font-size: .82rem; font-weight: 700; }
 .start-steps { list-style: none; padding: 0; margin: 1.5rem 0 0; display: flex; flex-direction: column; gap: 1.35rem; }
 .start-steps li { display: flex; align-items: flex-start; gap: 1rem; }
-.start-steps__number { color: var(--accent-primary); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .83rem; font-weight: 700; margin-top: .17rem; }
 .start-steps strong { display: block; margin-bottom: .25rem; color: var(--text-primary); }
 .start-steps p { margin: 0; color: var(--text-secondary); font-size: .89rem; line-height: 1.55; }
 .features { padding: 88px 0 104px; background: var(--bg-secondary); }
@@ -143,7 +144,6 @@ const messageExample = `curl -X POST "$ECHOTALK_API_URL/bot/rooms/$ROOM_ID/messa
 .section-heading p, .integration p, .closing p { color: var(--text-secondary); line-height: 1.65; }
 .feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .feature-card { height: 100%; }
-.feature-card__index { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--accent-primary); font-size: .8rem; font-weight: 700; }
 .feature-card h3 { font-size: 1.08rem; margin: 1.1rem 0 .65rem; }
 .feature-card p { color: var(--text-secondary); font-size: .92rem; line-height: 1.6; margin: 0; }
 .integration { padding: 108px 0; }
@@ -170,4 +170,54 @@ const messageExample = `curl -X POST "$ECHOTALK_API_URL/bot/rooms/$ROOM_ID/messa
   .feature-grid { grid-template-columns: 1fr; }
   .closing__inner { flex-direction: column; align-items: flex-start; }
 }
+
+/* V1.1 — expressive public landing; no ornamental numbering. */
+.hero {
+  padding: clamp(120px, 12vw, 172px) 0 clamp(70px, 8vw, 116px);
+  background:
+    radial-gradient(ellipse at 86% 30%, color-mix(in srgb, var(--accent-secondary) 12%, transparent), transparent 49%),
+    radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--accent-primary) 13%, transparent), transparent 55%),
+    var(--bg-primary);
+}
+.hero h1 { font-size: clamp(2.15rem, 5vw, 4.65rem); }
+.hero__grid > *, .integration__grid > * { min-width: 0; }
+.hero__actions :deep(.btn) { border-radius: 12px; padding: 14px 22px; }
+.start-panel {
+  background: var(--surface-gradient);
+  border-color: var(--accent-border);
+  border-radius: 20px;
+  padding: clamp(18px, 2.6vw, 32px);
+  box-shadow: var(--shadow), inset 0 1px color-mix(in srgb, var(--accent-secondary) 12%, transparent);
+}
+.start-panel__heading { align-items: center; }
+.start-panel__caption:first-child { font-size: 1.05rem; color: var(--text-primary); }
+.start-steps__icon, .feature-card__icon {
+  display: grid; place-items: center; flex-shrink: 0;
+  color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 9%, var(--bg-secondary));
+  border: 1px solid var(--accent-border);
+}
+.start-steps__icon { width: 40px; height: 40px; border-radius: 11px; }
+.start-steps li:nth-child(even) .start-steps__icon,
+.feature-card:nth-child(even) .feature-card__icon {
+  color: var(--accent-secondary);
+  border-color: color-mix(in srgb, var(--accent-secondary) 38%, var(--border-color));
+  background: color-mix(in srgb, var(--accent-secondary) 9%, var(--bg-secondary));
+}
+.features {
+  padding: clamp(56px, 7vw, 100px) 0;
+  background: var(--bg-secondary);
+  border-block: 1px solid var(--border-color);
+}
+.feature-grid { gap: clamp(12px, 1.6vw, 22px); }
+.feature-card { background: var(--surface-gradient); border-radius: 16px; padding: clamp(18px, 2vw, 28px); }
+.feature-card__icon { width: 52px; height: 52px; border-radius: 14px; }
+.feature-card h3 { font-size: 1.14rem; margin-top: 1.15rem; }
+.integration { padding: clamp(64px, 8vw, 112px) 0; }
+.integration__hint code { overflow-wrap: anywhere; }
+.code-panel { border-color: var(--accent-border); box-shadow: var(--shadow-card); border-radius: 16px; }
+.code-panel__header { background: var(--bg-tertiary); }
+.code-panel pre { background: var(--bg-primary); }
+.closing { background: linear-gradient(115deg, var(--bg-tertiary), var(--bg-secondary)); }
+@media (max-width: 620px) { .hero { padding: 108px 0 52px; } .hero__actions :deep(.btn) { max-width: 100%; } .hero h1 { overflow-wrap: anywhere; } }
 </style>

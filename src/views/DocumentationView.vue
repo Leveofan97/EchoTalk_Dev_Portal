@@ -2860,4 +2860,22 @@ const EndpointRow = defineComponent({
   background: var(--bg-elevated);
   color: var(--text-primary);
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.docs-page { padding: 96px 0 48px; }
+.docs-view-switcher { position: static; transform: none; display: flex; flex-wrap: wrap; width: fit-content; margin: 0 auto 24px; box-shadow: none; backdrop-filter: none; z-index: auto; }
+.docs-shell { gap: 28px; grid-template-columns: 250px minmax(0,1fr); }
+.docs-sidebar__inner { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; top: 88px; max-height: calc(100dvh - 104px); }
+.docs-nav { gap: 16px; }
+.docs-nav__link--active { box-shadow: inset 3px 0 var(--accent-primary); }
+.docs-content { min-width: 0; }
+.docs-primary-action { background: var(--action-gradient); color: var(--action-fg); border-color: transparent; }
+.docs-hero h1 { font-size: clamp(26px,4vw,40px); }
+.docs-meta-card { min-width: 0; }
+.docs-meta-card code { overflow-wrap: anywhere; }
+.doc-section { scroll-margin-top: 12px; }
+.api-reference-hero h1 { font-size: clamp(26px,4vw,40px); }
+.api-reference-frame { min-width: 0; }
+@media (max-width: 1080px) { .docs-shell { grid-template-columns: 220px minmax(0,1fr); } }
+@media (max-width: 760px) { .docs-shell { grid-template-columns: minmax(0,1fr); } }
 </style>

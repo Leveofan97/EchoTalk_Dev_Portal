@@ -113,4 +113,15 @@ defineEmits<{
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+/* EchoTalk 2.0 — Developer Portal */
+.btn { min-height: 40px; max-width: 100%; border: 1px solid transparent; border-radius: 9px; white-space: normal; }
+.btn--sm { min-height: 34px; padding: 7px 12px; font-size: 13px; }
+.btn--md { padding: 10px 15px; font-size: 14px; }
+.btn--lg { padding: 13px 20px; font-size: 15px; }
+.btn--primary { background: var(--action-gradient); color: var(--action-fg); box-shadow: var(--shadow-accent); }
+.btn--primary:hover:not(:disabled) { transform: none; box-shadow: var(--shadow-accent), inset 0 0 0 1px color-mix(in srgb, var(--action-fg) 20%, transparent); }
+.btn--secondary { background: var(--bg-tertiary); border-color: var(--border-color); }
+.btn--danger { background: #a42635; color: #fff; }
+.btn svg { flex-shrink: 0; }
 </style>

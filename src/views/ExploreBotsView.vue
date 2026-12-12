@@ -167,4 +167,17 @@ onMounted(loadBots)
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 768px) { .page-header { align-items: stretch; flex-direction: column; } .header-actions { justify-content: flex-start; } .catalog-toolbar { align-items: stretch; flex-direction: column; } .catalog-count { align-self: flex-end; } }
 @media (prefers-reduced-motion: reduce) { .bot-card, .catalog-search { transition: none; } .bot-card:hover { transform: none; } .spinner { animation: none; } }
+
+/* EchoTalk 2.0 — Developer Portal */
+.explore-view { padding: 100px 0 48px; }
+.bot-card { padding: 18px; gap: 12px; }
+.bot-card:hover { transform: none; box-shadow: var(--shadow-card); border-color: var(--accent-border); }
+.bot-avatar { width: 52px; height: 52px; background: var(--action-gradient); }
+.bot-avatar span { color: var(--action-fg); }
+.owner-avatar { color: var(--text-primary); }
+.owner-avatar { background: var(--bg-elevated); }
+.catalog-search input:focus-visible { outline: none; }
+.catalog-search:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-color: var(--border-color); box-shadow: none; }
+.catalog-search { background: var(--bg-secondary); }
+@media (max-width: 420px) { .bot-card { padding: 12px; gap: 10px; } .bot-avatar { width: 42px; height: 42px; } }
 </style>

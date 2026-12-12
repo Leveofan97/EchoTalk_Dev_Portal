@@ -138,4 +138,7 @@ const formatDate = (date: string) => {
   .installation-actions { justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { .installation-card { transition: none; } }
+
+/* EchoTalk 2.0 — Developer Portal */
+.server-avatar { background: var(--action-gradient); color: var(--action-fg); }
 </style>
